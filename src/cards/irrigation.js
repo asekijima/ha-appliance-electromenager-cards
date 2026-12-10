@@ -16,7 +16,7 @@
 :host{display:block;height:100%} ha-card{display:block;height:100%;box-sizing:border-box;padding:10px 12px 12px;overflow:hidden;
   --ir-ok:var(--appliance-ok-color,#43a047);--ir-warn:var(--appliance-warn-color,#ffa000);--ir-alert:var(--appliance-alert-color,#db4437);--ir-cold:var(--appliance-cold-color,#2b9af9)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-size:14px;line-height:1.3;font-weight:500;color:var(--primary-text-color);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 .watering .badge{background:color-mix(in srgb,var(--ir-cold) 22%,transparent);color:var(--ir-cold)}
 .rain .badge{background:color-mix(in srgb,var(--ir-warn) 24%,transparent);color:var(--ir-warn)}
@@ -46,6 +46,7 @@ svg{display:block;flex:0 1 calc(250px * var(--illus-scale,1));width:calc(250px *
 .zb.mk{position:absolute;transform:translate(-50%,-50%);flex-direction:column;gap:1px;padding:5px;min-width:32px;min-height:32px;border-radius:50%;line-height:1.1;
   background:rgba(20,24,30,.62);color:#fff;backdrop-filter:blur(2px);box-shadow:0 1px 4px rgba(0,0,0,.45)}
 .zb.mk.lbl{border-radius:12px;padding:4px 7px}
+.zb.mk.er,.zb.mk.el{transform:translate(0,-50%)}
 .zb.mk span{font-size:10px;max-width:84px}.zb.mk:not(.lbl) span{display:none}
 .zb.mk ha-icon{--mdc-icon-size:20px;display:inline-flex;width:20px;height:20px}
 .zb.mk.on{background:color-mix(in srgb,var(--ir-cold) 78%,#000);color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--ir-cold) 40%,transparent),0 0 12px var(--ir-cold)}
@@ -150,8 +151,15 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
     // Image perso : <img> en fond, une pastille cliquable par zone qui a x / y (en % de l'image). Les autres zones restent en boutons dessous.
     _map(label) {
       const e = (v) => String(v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-      const mk = this._zones.map((z, i) => (z.x == null ? '' : `<button class="zb mk${this._c.marker_names === true ? ' lbl' : ''}" data-b="z${i}" data-id="${e(z.id)}" style="left:${z.x}%;top:${z.y}%"><ha-icon icon="${e(z.icon || (this._dom(z.id) === 'valve' ? 'mdi:valve' : 'mdi:sprinkler-variant'))}"></ha-icon><span></span></button>`)).join('');
-      return `<div class="map" role="img" aria-label="${e(label)}"><img src="${e(this._c.image)}" alt="" loading="lazy">${mk}</div>`;
+      // marqueur avec nom près d'un bord de l'image : ancré par son bord intérieur, pour que le libellé ne soit pas coupé
+      const edge = (x) => (this._c.marker_names === true ? (Number(x) >= 78 ? ' er' : Number(x) <= 22 ? ' el' : '') : '');
+      // à droite : ancré par `right` (sinon la largeur disponible se réduit à ce qui reste à droite et le nom est tronqué)
+      const pos = (x, y) => (edge(x) === ' er' ? `right:${100 - Number(x)}%;left:auto;top:${y}%` : `left:${x}%;top:${y}%`);
+      const mk = this._zones.map((z, i) => (z.x == null ? '' : `<button class="zb mk${this._c.marker_names === true ? ' lbl' : ''}${edge(z.x)}" data-b="z${i}" data-id="${e(z.id)}" style="${pos(z.x, z.y)}"><ha-icon icon="${e(z.icon || (this._dom(z.id) === 'valve' ? 'mdi:valve' : 'mdi:sprinkler-variant'))}"></ha-icon><span></span></button>`)).join('');
+      // pompe de puits : pastille sur l'image si pump_x / pump_y + entity_pump (allumée quand la pompe tourne)
+      const c = this._c, pm = c.entity_pump && c.pump_x != null && c.pump_y != null
+        ? `<button class="zb mk pump${c.marker_names === true ? ' lbl' : ''}${edge(c.pump_x)}" data-b="pump" data-id="${e(c.entity_pump)}" style="${pos(c.pump_x, c.pump_y)}"><ha-icon icon="${e(c.pump_icon || 'mdi:pump')}"></ha-icon><span></span></button>` : '';
+      return `<div class="map" role="img" aria-label="${e(label)}"><img src="${e(c.image)}" alt="" loading="lazy">${mk}${pm}</div>`;
     }
 
     _build() {
@@ -167,7 +175,9 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
       }));
       // boutons : un par zone, arrêt général, arrosage auto (interrupteur maître) — reconstruits seulement quand la config change
       const zb = root.getElementById('irzones');
-      const btn = (key, icon, id) => `<button class="zb" data-b="${key}"${id ? ` data-id="${id}"` : ''}><ha-icon icon="${icon}"></ha-icon><span></span></button>`;
+      // icône et entité viennent de la config : échappées avant insertion dans le HTML
+      const e = (v) => String(v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const btn = (key, icon, id) => `<button class="zb" data-b="${key}"${id ? ` data-id="${e(id)}"` : ''}><ha-icon icon="${e(icon)}"></ha-icon><span></span></button>`;
       zb.innerHTML = this._c.show_buttons === false ? '' :
         this._zones.map((z, i) => (this._c.image && z.x != null ? '' : btn('z' + i, z.icon || (this._dom(z.id) === 'valve' ? 'mdi:valve' : 'mdi:sprinkler-variant'), z.id))).join('')
         + (this._zones.length > 1 ? btn('stop', 'mdi:stop', '').replace('class="zb"', 'class="zb stop"') : '')
@@ -177,6 +187,7 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         ev.stopPropagation();
         const k = b.dataset.b;
         if (k === 'stop') { this._zones.forEach((z) => this._on(z.id) && this._set(z.id, false)); return; }
+        if (k === 'pump') { const id = this._c.entity_pump; /^(switch|input_boolean)\./.test(id) ? this._set(id, !this._on(id)) : this._more(id); return; }
         if (k === 'master') { this._set(this._c.entity_master, !this._on(this._c.entity_master)); return; }
         const z = this._zones[Number(k.slice(1))]; if (z) this._set(z.id, !this._on(z.id));
       }));
@@ -213,8 +224,9 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
       const blocked = c.block_on_rain === true && rain;
       r.querySelectorAll('.zb').forEach((b) => {
         const k = b.dataset.b, span = b.querySelector('span'), st = this._st(b.dataset.id);
-        if (k === 'stop') { span.textContent = this._t('stop'); b.classList.toggle('on', active.length > 0); b.disabled = !active.length; return; }
-        if (k === 'master') { const on = this._on(c.entity_master); span.textContent = this._t('auto'); b.classList.toggle('on', on); b.disabled = !st || st.state === 'unavailable'; return; }
+        if (k === 'stop') { span.textContent = this._l('stop'); b.classList.toggle('on', active.length > 0); b.disabled = !active.length; return; }
+        if (k === 'pump') { span.textContent = this._l('pump'); b.title = this._l('pump'); b.classList.toggle('on', pump); b.disabled = !st || st.state === 'unavailable'; return; }
+        if (k === 'master') { const on = this._on(c.entity_master); span.textContent = this._l('auto'); b.classList.toggle('on', on); b.disabled = !st || st.state === 'unavailable'; return; }
         const z = this._zones[Number(k.slice(1))], on = this._on(z.id);
         span.textContent = this._name(z); b.title = this._name(z); b.classList.toggle('on', on);
         b.disabled = !st || st.state === 'unavailable' || (blocked && !on);
@@ -227,7 +239,7 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
       if (ns && !/^(unavailable|unknown|none)$/i.test(ns.state)) {
         const d = new Date(ns.state);
         next = ns.attributes && ns.attributes.device_class === 'timestamp' || (!isNaN(d) && /\d{4}-\d{2}-\d{2}|T\d/.test(ns.state))
-          ? d.toLocaleString(window.applianceLocale(c, this._hass, true), { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : String(ns.state);
+          ? window.applianceClock(this._hass, d, window.applianceLocale(c, this._hass, true), { weekday: 'short' }) : String(ns.state);
       }
       const ps = this._st(c.entity_pump);
       const V = {
@@ -274,6 +286,7 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         { name: 'illustration_size', selector: { number: { min: 30, max: 300, step: 5, mode: 'slider', unit_of_measurement: '%' } } },
         { name: 'transparent', selector: { boolean: {} } },
         ...window.applianceTileFields(this._hass),
+        { name: 'extra_tiles', selector: { object: {} } },
         // zones : liste d'objets {entity, name, icon, x, y} (HA ≥ 2024.12) ; une ancienne version de HA affiche le YAML. x / y : position sur l'image perso, en %
         { name: 'zones', selector: { object: { multiple: true, label_field: 'entity', fields: {
           entity: { label: window.applianceEditorLabel('zone_entity', this._hass), required: true, selector: { entity: { domain: ['valve', 'switch', 'input_boolean'] } } },
@@ -283,6 +296,10 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
           y: { label: window.applianceEditorLabel('zone_y', this._hass), selector: { number: { min: 0, max: 100, step: 1, mode: 'box', unit_of_measurement: '%' } } },
         } } } },
         { name: 'image', selector: { text: {} } }, bool('marker_names', false),
+        { type: 'grid', name: '', schema: [
+          { name: 'pump_x', selector: { number: { min: 0, max: 100, step: 1, mode: 'box', unit_of_measurement: '%' } } },
+          { name: 'pump_y', selector: { number: { min: 0, max: 100, step: 1, mode: 'box', unit_of_measurement: '%' } } },
+          { name: 'pump_icon', selector: { icon: {} } }] },
         ent('entity_pump', ['switch', 'input_boolean', 'binary_sensor']), ent('entity_master', ['switch', 'input_boolean']),
         ent('entity_rain', ['binary_sensor', 'sensor', 'input_boolean']), bool('block_on_rain', false),
         ent('entity_flow', 'sensor'), ent('entity_soil', 'sensor'), ent('entity_today', 'sensor'), ent('entity_next', ['sensor', 'input_datetime']),

@@ -5,8 +5,11 @@ customElements.define('ha-card', class extends HTMLElement{});
 customElements.define('ha-icon', class extends HTMLElement{});
 window.__errors=[]; window.addEventListener('error',e=>__errors.push(e.message));
 </script>
-<script src="../dist/ha-appliance-electromenager-cards.js"></script>
+<!-- le fichier principal est un module : il charge ses cartes en parallèle puis émet « appliance-cards-ready » ; la page attend cet événement -->
+<script type="module" src="../dist/ha-appliance-electromenager-cards.js"></script>
 <script>
+window.__acWantAll = true;
+window.addEventListener('appliance-cards-ready', async () => {
 const R=[]; const ok=(name,cond,info='')=>R.push({name,pass:!!cond,info:cond?'':String(info)});
 const now=new Date().toISOString();
 const mk=(id,state,attrs={})=>({entity_id:id,state:String(state),attributes:attrs,last_changed:now});
@@ -16,15 +19,15 @@ function card(kind,cfg,states,lang){const el=document.createElement(`appliance-$
 const has=(c,cls)=>c.wrap.classList.contains(cls);
 
 // registration
-const tags=['thermomix','cookeo','washer','dryer','dishwasher','water-heater','oven','microwave','fridge','pellet-stove','pool-pump','printer-3d','chest-freezer','drawer-freezer','solar','vmc','hob','radiator','air-fryer','coffee-maker','tv','range-hood','ac-split','heat-pump','towel-dryer','server-rack','desktop-pc','laptop','wine-cooler','beer-tap','av-receiver','smart-speaker','fan','generic','tool-charger','ceiling-fan','dehumidifier','air-purifier','monitor','kettle','toaster','power-strip','phone-charger','piano','garland','wet-vacuum','ps5','smart-plug','dosing-pump','printer','elliptical','exercise-bike','rowing-machine'];
+const tags=['thermomix','cookeo','washer','washer-dryer','dryer','dishwasher','water-heater','oven','microwave','fridge','pellet-stove','pool-pump','printer-3d','chest-freezer','drawer-freezer','solar','vmc','hob','radiator','air-fryer','coffee-maker','tv','range-hood','ac-split','heat-pump','towel-dryer','server-rack','desktop-pc','laptop','wine-cooler','beer-tap','av-receiver','smart-speaker','fan','generic','tool-charger','ceiling-fan','dehumidifier','air-purifier','airbowl','monitor','kettle','toaster','iron','steam-station','infrared-panel','projector-screen','deep-fryer','power-strip','phone-charger','piano','garland','wet-vacuum','ps5','switch2','smart-plug','dosing-pump','printer','elliptical','exercise-bike','rowing-machine','treadmill'];
 tags.forEach(t=>ok(`registered ${t}`,customElements.get(`appliance-${t}-card`)));
 // card picker: every core card and every self-contained card listed exactly once
-const solo=['aquarium','linky','battery','ev-charger','robot-vacuum-solo','robot-mower-solo','pellet-boiler','gas-boiler','water-heat-pump','diesel-heater','jacuzzi','barrier','sliding-gate','swing-gate','garage-door','sauna','water-pump','industrial-pump','pool-robot','sump-pump','ups','underfloor-heating','light-bulb','color-bulb','filament-bulb','pendant-light','pendant-cluster','desk-lamp','floor-lamp','chandelier','garden-spotlight','christmas-tree','ceiling-spot','roller-shutter','sliding-curtain','venetian-blind','swing-shutter','pergola','roof-window','awning','water-meter','gas-meter','electric-meter','trv','room-climate','mailbox','smoke-detector','leak-detector','mini-pc','nas','tv-box','scale','smart-lock','cat-flap','pet-fountain','thermo-heater','smart-tap','water-valve','water-softener','rain-gauge','plant-monitor','humidifier','fan-heater','inflatable-spa'];
+const solo=['aquarium','linky','battery','solarbank','ev-charger','robot-vacuum-solo','robot-mower-solo','pellet-boiler','gas-boiler','gas-cylinder','bbq-thermometer','water-heat-pump','air-water-heat-pump','diesel-heater','jacuzzi','hue-sync-box','door-sensor','motion-sensor','alarm-keypad','air-quality','barrier','sliding-gate','swing-gate','garage-door','sauna','water-pump','industrial-pump','pool-robot','sump-pump','ups','underfloor-heating','light-bulb','color-bulb','filament-bulb','pendant-light','pendant-cluster','desk-lamp','floor-lamp','chandelier','garden-spotlight','pool-spot','christmas-tree','ceiling-spot','ceiling-globe','roller-shutter','sliding-curtain','venetian-blind','swing-shutter','pergola','roof-window','window','awning','water-meter','gas-meter','electric-meter','trv','room-climate','co2-monitor','litter-box','barometer','weather-station','energy-monitor','kitchen-timer','oven-hob','weather','solar-house','htpc','poubelle','mailbox','smoke-detector','leak-detector','mini-pc','nas','tv-box','scale','smart-lock','cat-flap','pet-fountain','thermo-heater','smart-tap','water-valve','water-softener','rain-gauge','plant-monitor','humidifier','fan-heater','heated-blanket','simple-switch','oil-furnace','hydro-fireplace','foot-massager','inflatable-spa','canister-vacuum','air-compressor','contact-grill','reef-aquarium','pet-feeder','chicken-coop','portable-ac','internet-box','rainwater-tank','double-awning','soundbar','raspberry-pi','camera','nvr','irrigation','poe-switch','water-filter','led-strip','heat-meter','zigbee-coordinator','wall-tablet','breezer','video-doorbell','starlink'];
 solo.forEach(t=>ok(`registered ${t}`,customElements.get(`appliance-${t}-card`)));
 const picked=window.customCards.map(c=>c.type), wanted=[...tags,...solo].map(t=>`appliance-${t}-card`).concat('appliance-card'); // + the single card (picker.js)
 ok(`customCards = ${wanted.length}`,picked.length===wanted.length&&wanted.every(t=>picked.filter(p=>p===t).length===1),
   [...wanted.filter(t=>!picked.includes(t)).map(t=>`missing ${t}`),...picked.filter(t=>!wanted.includes(t)).map(t=>`extra ${t}`),`${picked.length} entries`].join(', '));
-{const np=window.customCards.filter(c=>c.type.startsWith('appliance-')&&!c.name.startsWith('Appliance – ')).map(c=>c.name); ok('picker names start with Appliance –',!np.length,np.join(', '));}
+{const np=window.customCards.filter(c=>c.type.startsWith('appliance-')&&c.type!=='appliance-card'&&!c.name.startsWith('Appliance – ')).map(c=>c.name); ok('picker names start with Appliance –',!np.length,np.join(', '));}
 // config validation
 try{document.createElement('appliance-washer-card').setConfig({});ok('empty config throws',false)}catch(e){ok('empty config throws',/entity|power/.test(e.message),e.message)}
 
@@ -72,6 +75,8 @@ ok('water heater progress bar visible',c.sr.getElementById('bar').style.display!
 c=card('water-heater',{switch:'switch.h',power:'sensor.p'},[mk('switch.h','on'),mk('sensor.p',0,W)]); ok('water heater ready',has(c,'st-ready'),c.wrap.className);
 c=card('water-heater',{switch:'switch.h'},[mk('switch.h','off')]); ok('water heater off',has(c,'st-off'),c.wrap.className);
 c=card('water-heater',{entity:'water_heater.x'},[mk('water_heater.x','eco',{current_temperature:55,temperature:60})]); ok('water_heater entity attrs used',c.sr.querySelector('.gauge-txt').textContent==='55°',c.sr.querySelector('.gauge-txt').textContent);
+c=card('water-heater',{power:'sensor.p',temperature:'sensor.th',outlet_temperature:'sensor.to'},[mk('sensor.p',2000,W),mk('sensor.th',62,{unit_of_measurement:'°C'}),mk('sensor.to',48.4,{unit_of_measurement:'°C'})]); ok('water_heater outlet probe: tag on the pipe + Sortie tile, gauge keeps the heating probe (#933)',c.sr.querySelector('.hw-out').textContent==='48°'&&c.sr.querySelector('.gauge-txt').textContent==='62°'&&/48,4 °C\s*Sortie/.test(c.sr.textContent.replace(/\s+/g,' ')),c.sr.querySelector('.hw-out')?.textContent+' | '+c.sr.textContent.replace(/\s+/g,' '));
+c=card('water-heater',{power:'sensor.p',temperature:'sensor.th',outlet_temperature:'sensor.to',show_outlet_temperature:false},[mk('sensor.p',2000,W),mk('sensor.th',62,{unit_of_measurement:'°C'}),mk('sensor.to',48.4,{unit_of_measurement:'°C'})]); ok('water_heater show_outlet_temperature: false hides tag and tile',!c.sr.querySelector('.hw-out')&&!/Sortie/.test(c.sr.textContent),'');
 
 // oven
 c=card('oven',{switch:'switch.o',power:'sensor.p',temperature:'sensor.t',target_temperature:'sensor.c'},[mk('switch.o','on'),mk('sensor.p',2500,W),mk('sensor.t',120,T),mk('sensor.c',200,T)]);
@@ -157,8 +162,8 @@ c=card('tv',{entity:'media_player.tv'},[mk('media_player.tv','off')]); ok('tv me
  const tx=c.sr.getElementById('stats').textContent; ok('projector lamp / picture / temp chips',/2[\s ]?340 h/.test(tx)&&/Cinéma/.test(tx)&&/41/.test(tx),tx);
  c=PJ('on',{lamp_hours:'sensor.l',show_lamp:false},{},[mk('sensor.l',2340,{unit_of_measurement:'h'})]); ok('projector show_lamp false',!/2[\s ]?340/.test(c.sr.getElementById('stats').textContent));
  c=PJ('standby'); ok('projector standby',has(c,'st-standby'),c.wrap.className);
- const calls=[]; c=PJ('on'); c.h.callService=(d,s,data)=>calls.push([d,s,data]); c.el.hass={...c.h}; c.sr.querySelector('[data-sp="source"]').click();
- ok('projector next source',calls.some(([d,s,x])=>d==='media_player'&&s==='select_source'&&x.source==='HDMI 2'),JSON.stringify(calls));
+ const calls=[]; c=PJ('on'); c.h.callService=(d,s,data)=>calls.push([d,s,data]); c.el.hass={...c.h}; c.sr.querySelector('[data-sp="source_menu"]').click(); c.el._srcEl.shadowRoot.querySelector('.tile[data-n="HDMI 2"]').click();
+ ok('projector source picker -> select_source',calls.some(([d,s,x])=>d==='media_player'&&s==='select_source'&&x.source==='HDMI 2'),JSON.stringify(calls));
  c=card('tv',{entity:'media_player.pj',model:'projector_compact'},[mk('media_player.pj','off')]); ok('compact projector off',has(c,'st-off')&&!!c.sr.querySelector('.pj-photo'));
  c=card('tv',{entity:'media_player.tv'},[mk('media_player.tv','on',{source:'HDMI 1',supported_features:128|256|2048,source_list:['a','b']})]); ok('plain tv: no buttons by default',!c.sr.querySelector('#modes .sp-btn')&&!/HDMI/.test(c.sr.getElementById('stats').textContent));
 }
@@ -277,7 +282,7 @@ c=card('av-receiver',{power:'sensor.p'},[mk('sensor.p',0,W)]); ok('avr off',has(
  btn(c,'vol_up').click(); ok('speaker volume + : volume_set 0.5',JSON.stringify(c.h.calls.at(-1))===JSON.stringify(['media_player','volume_set',{entity_id:'media_player.sp',volume_level:0.5}]),JSON.stringify(c.h.calls.at(-1)));
  btn(c,'vol_down').click(); ok('speaker volume − : volume_set 0.4',c.h.calls.at(-1)[2].volume_level===0.4,JSON.stringify(c.h.calls.at(-1)));
  btn(c,'mute').click(); ok('speaker mute',c.h.calls.at(-1)[1]==='volume_mute'&&c.h.calls.at(-1)[2].is_volume_muted===true,JSON.stringify(c.h.calls.at(-1)));
- btn(c,'play_pause').click(); ok('speaker play/pause',c.h.calls.at(-1)[1]==='media_play_pause');
+ btn(c,'play_pause').click(); ok('speaker play/pause (playing -> media_pause)',c.h.calls.at(-1)[1]==='media_pause');
  btn(c,'power').click(); ok('speaker power off',c.h.calls.at(-1)[1]==='turn_off');
  c=SP('playing',{},{volume_step:0.1}); btn(c,'vol_up').click(); ok('speaker volume_step option',Math.abs(c.h.calls.at(-1)[2].volume_level-0.55)<1e-9,JSON.stringify(c.h.calls.at(-1)));
  c=SP('playing',{supported_features:1|1024|16384,volume_level:undefined}); btn(c,'vol_up').click();
@@ -301,6 +306,7 @@ c=card('av-receiver',{power:'sensor.p'},[mk('sensor.p',0,W)]); ok('avr off',has(
  c=SP('playing',{},{model:'devialet_phantom_ii',finish:'black'}); ok('speaker devialet phantom II black',!!c.sr.querySelector('.spk-devialet.m-devialet_phantom_ii.f-black.sp-bass .sp-pump'));
  c=SP('playing',{},{model:'devialet_phantom_ultimate'}); ok('speaker devialet default finish white',!!c.sr.querySelector('.m-devialet_phantom_ultimate.f-white'));
  c=SP('playing',{},{model:'homepod_mini',finish:'green'}); ok('speaker homepod mini green: siri glow',!!c.sr.querySelector('.spk-apple.m-homepod_mini.f-green .sp-siri'));
+ c=SP('playing',{},{model:'homepod_mini',finish:'yellow'}); ok('speaker homepod mini yellow: siri glow',!!c.sr.querySelector('.spk-apple.m-homepod_mini.f-yellow .sp-siri'));
  c=SP('playing',{},{model:'homepod',finish:'pink'}); ok('speaker homepod unknown finish -> midnight',!!c.sr.querySelector('.m-homepod.f-midnight'));
  c=card('smart-speaker',{entity:'media_player.homepod_mini_cuisine'},[mk('media_player.homepod_mini_cuisine','idle')]); ok('speaker model guessed from entity (homepod mini)',!!c.sr.querySelector('.m-homepod_mini'));
  c=card('smart-speaker',{entity:'media_player.devialet_salon'},[mk('media_player.devialet_salon','idle')]); ok('speaker model guessed from entity (devialet)',!!c.sr.querySelector('.m-devialet_phantom_ii'));
@@ -335,6 +341,9 @@ c=card('kettle',{power:'sensor.p',hot_minutes:0},[mk('sensor.p',2100,W)]); c.el.
 c=card('toaster',{power:'sensor.p'},[mk('sensor.p',850,W)]); ok('toaster toasting',has(c,'st-toasting')&&/Grillage/.test(c.txt()),c.wrap.className+' '+c.txt());
 c.el.hass=hassOf([mk('sensor.p',0,W)]); ok('toaster ready after toasting',has(c,'st-toast_ready')&&/Toasts prêts/.test(c.txt()),c.wrap.className+' '+c.txt());
 c=card('toaster',{power:'sensor.p'},[mk('sensor.p',1,W)]); ok('toaster off',has(c,'st-off'),c.wrap.className);
+c=card('deep-fryer',{power:'sensor.p'},[mk('sensor.p',1800,W)]); ok('deep fryer heating',has(c,'st-fryer_heating')&&/Chauffe/.test(c.txt()),c.wrap.className+' '+c.txt());
+c=card('deep-fryer',{power:'sensor.p',preheat_minutes:0.001},[mk('sensor.p',1800,W)]); c.el.hass=hassOf([mk('sensor.p',1800,W)]); ok('deep fryer ready (green light)',has(c,'st-fryer_ready')||has(c,'st-fryer_heating'),c.wrap.className);
+c=card('deep-fryer',{power:'sensor.p',model:'drawing'},[mk('sensor.p',0,W)]); ok('deep fryer drawing, off',has(c,'st-off')&&!!c.sr.querySelector('.df-red'),c.wrap.className);
 // multiprise / chargeur de téléphone / piano / guirlande
 c=card('power-strip',{switch:'switch.m',outlets:['switch.a','switch.b','switch.c']},[mk('switch.m','on'),mk('switch.a','on'),mk('switch.b','off'),mk('switch.c','on')]);
 ok('strip powered, 3 sockets, 2 on',has(c,'st-powered')&&c.sr.querySelectorAll('.ms-s').length===3&&c.sr.querySelectorAll('.ms-s.on').length===2&&c.sr.querySelectorAll('.outlet-btn').length===3&&c.sr.querySelectorAll('.outlet-btn.on').length===2,c.wrap.className);
@@ -361,9 +370,9 @@ c.sr.querySelector('.toggle')?.click(); ok('garland toggles its light',JSON.stri
 c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has(c,'st-off'),c.wrap.className);
 // carte unique « Appliance » : liste des appareils dans la langue de Home Assistant, triée dans cette langue
 {const opts=(lang)=>{const ed=document.createElement('appliance-card-editor');ed.hass={language:lang,locale:{language:lang},states:{}};ed.setConfig({type:'custom:appliance-card'});document.body.append(ed);
-  const o=ed.querySelector('ha-form').schema[0].selector.select.options;ed.remove();return o;};
+  const o=ed.querySelector('ha-form').schema.find((f)=>f.name==='appliance').selector.select.options;ed.remove();return o;};
  const fr=opts('fr'), en=opts('en'), lab=(o,t)=>(o.find((x)=>x.value===t)||{}).label;
- ok('single card list in French',lab(fr,'appliance-water-meter-card')==="Compteur d'eau"&&lab(fr,'appliance-washer-card')==='Lave-linge'&&!fr.some((o)=>/ \/ /.test(o.label)),lab(fr,'appliance-water-meter-card'));
+ ok('single card list in French',lab(fr,'appliance-water-meter-card')==="Compteur d'eau"&&lab(fr,'appliance-washer-card')==='Lave-linge'&&!fr.some((o)=>/ \/ /.test(o.label)&&!['appliance-printer-card','appliance-dosing-pump-card'].includes(o.value)),lab(fr,'appliance-water-meter-card'));
  ok('single card list in English',lab(en,'appliance-water-meter-card')==='Water meter',lab(en,'appliance-water-meter-card'));
  const L=fr.map((o)=>o.label), sorted=[...L].sort((a,b)=>a.localeCompare(b,'fr',{sensitivity:'base'}));
  ok('single card list sorted in the HA language, no duplicate',JSON.stringify(L)===JSON.stringify(sorted)&&new Set(L).size===L.length&&fr.length===en.length);
@@ -373,14 +382,16 @@ c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has
  let c=card('water-meter',{entity_index:'sensor.i',entity_flow:'sensor.f',entity_today:'sensor.t'},[mk('sensor.i',412.537,L('m³')),mk('sensor.f',0.57,L('m³/h')),mk('sensor.t',212,L('L'))]);
  ok('water flowing, m³/h -> L/min, odometer',/flowing/.test(wm(c).className)&&wb(c)==='9,5 L/min'&&[...c.sr.querySelectorAll('.wm-d')].map(e=>e.textContent).join('')==='00412'&&[...c.sr.querySelectorAll('.wm-l')].map(e=>e.textContent).join('')==='537',wm(c).className+' '+wb(c));
  c=card('water-meter',{entity_index:'sensor.i',entity_flow:'sensor.f'},[mk('sensor.i',412537,L('L')),mk('sensor.f',0,L('L/min'))]);
- ok('water idle, index in litres',/idle/.test(wm(c).className)&&/Pas de consommation/.test(wb(c))&&/412,537/.test(c.sr.querySelector('.tiles').textContent),wm(c).className+' '+c.sr.querySelector('.tiles').textContent);
+ ok('water idle, index in litres (tile in the sensor unit)',/idle/.test(wm(c).className)&&/Pas de consommation/.test(wb(c))&&/412[\s\u202f\u00a0]537L/.test(c.sr.querySelector('.tiles').textContent),wm(c).className+' '+c.sr.querySelector('.tiles').textContent);
+ c=card('water-meter',{entity_index:'sensor.i',index_unit:'m³'},[mk('sensor.i',412537,L('L'))]);
+ ok('water index_unit m³ forces m³ for a litre sensor',/412,537m³/.test(c.sr.querySelector('.tiles').textContent),c.sr.querySelector('.tiles').textContent);
  c=card('water-meter',{entity_index:'sensor.i',entity_leak:'binary_sensor.l'},[mk('sensor.i',12,L('m³')),mk('binary_sensor.l','on')]);
  ok('water leak sensor',/leak/.test(wm(c).className)&&/Fuite détectée/.test(c.sr.getElementById('wmalert').textContent),wm(c).className);
  c=card('water-meter',{entity_flow:'sensor.f',leak_minutes:0.0001},[mk('sensor.f',0.4,L('L/min'))]); c.el._flowSince=Date.now()-60000; c.el.hass=hassOf([mk('sensor.f',0.4,L('L/min'))]);
  ok('water continuous flow -> possible leak',/leak/.test(wm(c).className),wm(c).className);
  c=card('water-meter',{entity_index:'sensor.i',entity_valve:'valve.v'},[mk('sensor.i',12,L('m³')),mk('valve.v','closed')]);
  ok('water valve closed',/valve_closed/.test(wm(c).className)&&/Ouvrir la vanne/.test(c.sr.getElementById('wmctl').textContent),wm(c).className);
- c.sr.querySelector('#wmctl button').click(); ok('water valve toggles',JSON.stringify(c.h.calls[0])==='["valve","toggle",{"entity_id":"valve.v"}]',JSON.stringify(c.h.calls));
+ c.sr.querySelector('#wmctl button').click(); document.querySelector('[role="alertdialog"] button:last-child')?.click(); ok('water valve toggles',JSON.stringify(c.h.calls[0])==='["valve","toggle",{"entity_id":"valve.v"}]',JSON.stringify(c.h.calls));
  c=card('water-meter',{entity_index:'sensor.i'},[mk('sensor.i',100,L('m³'))]); c.el._lastAt=Date.now()-60000; c.el.hass=hassOf([mk('sensor.i',100.006,L('m³'))]);
  ok('water flow derived from index',/flowing/.test(wm(c).className)&&/^6/.test(wb(c)),wm(c).className+' '+wb(c));
  document.querySelectorAll('appliance-water-meter-card').forEach((e)=>e.remove()); // keep the SVG id check about the core cards
@@ -395,7 +406,7 @@ c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has
  ok('gas leak names the detector',/leak/.test(gm(c).className)&&/Gaz détecté par : Chaudière/.test(c.sr.getElementById('gmalert').textContent),c.sr.getElementById('gmalert').textContent);
  c=card('gas-meter',{entity_index:'sensor.i',entity_valve:'valve.v'},[mk('sensor.i',12,L('m³')),mk('valve.v','closed')]);
  ok('gas valve closed',/valve_closed/.test(gm(c).className)&&/Ouvrir la vanne/.test(c.sr.getElementById('gmctl').textContent),gm(c).className);
- c.sr.querySelector('#gmctl button').click(); ok('gas valve toggles',JSON.stringify(c.h.calls[0])==='["valve","toggle",{"entity_id":"valve.v"}]',JSON.stringify(c.h.calls));
+ c.sr.querySelector('#gmctl button').click(); document.querySelector('[role="alertdialog"] button:last-child')?.click(); ok('gas valve toggles',JSON.stringify(c.h.calls[0])==='["valve","toggle",{"entity_id":"valve.v"}]',JSON.stringify(c.h.calls));
  c=card('gas-meter',{entity_index:'sensor.i'},[mk('sensor.i',100,L('m³'))]); c.el._lastAt=Date.now()-3600000; c.el.hass=hassOf([mk('sensor.i',100.5,L('m³'))]);
  ok('gas flow derived from index',/flowing/.test(gm(c).className)&&/^0,5/.test(gb(c)),gm(c).className+' '+gb(c));
  c=card('gas-meter',{entity_index:'sensor.i',entity_leak:'binary_sensor.l'},[]);
@@ -413,7 +424,7 @@ c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has
  ok('electric overload above subscribed power',/overload/.test(em(c).className)&&/3 kVA/.test(c.sr.getElementById('emalert').textContent),em(c).className);
  c=card('electric-meter',{entity_power:'sensor.p',animations:false},[mk('sensor.p',500,L('W'))]);
  ok('electric animations off',/noanim/.test(em(c).className)&&getComputedStyle(c.sr.querySelector('.em-disc')).animationName==='none',em(c).className);
- c=card('electric-meter',{entity_index:'sensor.e'},[mk('sensor.e',100,L('kWh'))]); c.el._lastAt=Date.now()-3600000; c.el.hass=hassOf([mk('sensor.e',101.2,L('kWh'))]);
+ c=card('electric-meter',{entity_index:'sensor.e'},[mk('sensor.e',100,L('kWh'))]); c.el._lastAt=Date.parse(now)-3600000; c.el.hass=hassOf([mk('sensor.e',101.2,L('kWh'))]);
  ok('electric power derived from index',/consuming/.test(em(c).className)&&/^1\s200\sW/.test(eb(c)),em(c).className+' '+eb(c));
  document.querySelectorAll('appliance-electric-meter-card').forEach((e)=>e.remove());
 }
@@ -421,9 +432,11 @@ c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has
 {const tv=(c)=>c.sr.querySelector('ha-card'), bd=(c)=>c.sr.getElementById('tvbadge').textContent;
  const CL=(state,act,a={})=>mk('climate.t',state,{hvac_modes:['off','heat','auto'],current_temperature:19.5,temperature:20.5,target_temp_step:0.5,min_temp:5,max_temp:30,hvac_action:act,battery:80,...a});
  let c=card('trv',{entity:'climate.t'},[CL('heat','heating',{pi_heating_demand:40})]);
+ { const t=c.sr.querySelector('.title'), cs=getComputedStyle(t); ok('standalone title wraps on 2 lines instead of being cut (#926)',cs.webkitLineClamp==='2'&&cs.whiteSpace!=='nowrap',cs.webkitLineClamp+' '+cs.whiteSpace); }
  ok('trv heating: screen and badge',/heating/.test(tv(c).className)&&bd(c)==='En chauffe'&&c.sr.getElementById('tvbig').textContent==='20,5°'&&c.sr.getElementById('tvsmall').textContent==='19,5°'&&getComputedStyle(c.sr.querySelector('.tv-glow')).animationName==='tvbreathe',tv(c).className+' '+c.sr.getElementById('tvbig').textContent);
  ok('trv tiles: temperature, valve, battery',/19,5/.test(c.sr.querySelector('.tile[data-k="temperature"]').textContent)&&/40/.test(c.sr.querySelector('.tile[data-k="valve"]').textContent)&&/80/.test(c.sr.querySelector('.tile[data-k="battery"]').textContent));
  c=card('trv',{entity:'climate.t'},[CL('heat','idle')]); ok('trv idle',/idle/.test(tv(c).className)&&bd(c)==='En pause',tv(c).className+' '+bd(c));
+ c=card('trv',{entity:'climate.t',model:'homematic'},[CL('heat','heating')]); ok('trv homematic: photo + LCD with one decimal, no degree sign',c.sr.querySelector('svg image')&&/^\d+[.,]\d$/.test(c.sr.getElementById('tvbig').textContent),c.sr.getElementById('tvbig').textContent);
  c=card('trv',{entity:'climate.t'},[CL('off','off')]); ok('trv off: OFF on screen, − / + disabled',/off/.test(tv(c).className)&&c.sr.getElementById('tvbig').textContent==='OFF'&&c.sr.getElementById('tvp').disabled,tv(c).className);
  c=card('trv',{entity:'climate.t',entity_window:'binary_sensor.w'},[CL('heat','idle'),mk('binary_sensor.w','on')]); ok('trv window open',/window/.test(tv(c).className)&&/chauffage en pause/.test(c.sr.getElementById('tvalert').textContent),tv(c).className);
  c=card('trv',{entity:'climate.t'},[CL('heat','idle',{window_open:true})]); ok('trv window from attribute',/window/.test(tv(c).className),tv(c).className);
@@ -571,6 +584,217 @@ c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has
  c=card('fan-heater',{entity_status:'switch.f',compact:true,transparent:true},[mk('switch.f','on')]); ok('fan heater compact + transparent',/compact/.test(hc(c))&&c.sr.host.style.getPropertyValue('--ha-card-background')==='transparent',hc(c));
  document.querySelectorAll('appliance-fan-heater-card').forEach((e)=>e.remove());
 }
+// couverture chauffante : états (arrêt / chauffe / prête / défaut), niveau, réglages, double zone
+{const hc=(c)=>c.sr.querySelector('ha-card').className, bd=(c)=>c.sr.getElementById('hbbadge').textContent, W={unit_of_measurement:'W',device_class:'power'};
+ let c=card('heated-blanket',{entity_status:'switch.b'},[mk('switch.b','off')]); ok('blanket off',/^off/.test(hc(c))&&bd(c)==='Arrêt',hc(c)+bd(c));
+ c=card('heated-blanket',{entity_status:'switch.b',entity_power:'sensor.p'},[mk('switch.b','on'),mk('sensor.p',80,W)]); ok('blanket heating (80 W)',/^heating/.test(hc(c))&&bd(c)==='Chauffe',hc(c));
+ c=card('heated-blanket',{entity_status:'switch.b',entity_power:'sensor.p'},[mk('switch.b','on'),mk('sensor.p',0,W)]); ok('blanket ready (switch on, 0 W)',/^ready/.test(hc(c)),hc(c));
+ c=card('heated-blanket',{entity_power:'sensor.p'},[mk('sensor.p',90,W)]); ok('blanket state from power alone',/^heating/.test(hc(c)),hc(c));
+ c=card('heated-blanket',{entity_power:'sensor.p'},[mk('sensor.p',0,W)]); ok('blanket power 0 = off',/^off/.test(hc(c)),hc(c));
+ c=card('heated-blanket',{entity_status:'switch.b',entity_temp:'sensor.t',entity_target_temp:'sensor.g'},[mk('switch.b','on'),mk('sensor.t',38,{unit_of_measurement:'°C'}),mk('sensor.g',37,{unit_of_measurement:'°C'})]); ok('blanket ready when temp reaches target',/^ready/.test(hc(c)),hc(c));
+ c=card('heated-blanket',{entity_status:'climate.b'},[mk('climate.b','heat',{hvac_action:'heating',temperature:38})]); ok('blanket climate heating',/^heating/.test(hc(c)),hc(c));
+ c=card('heated-blanket',{entity_status:'switch.b',entity_alarm:'binary_sensor.a'},[mk('switch.b','on'),mk('binary_sensor.a','on')]); ok('blanket alarm',/^alarm/.test(hc(c))&&bd(c)==='Défaut'&&/surchauffe/.test(c.sr.getElementById('hbalert').textContent),hc(c));
+ c=card('heated-blanket',{entity_status:'switch.b'},[mk('switch.b','unavailable')]); ok('blanket unavailable',/^unavailable/.test(hc(c)),hc(c));
+ c=card('heated-blanket',{entity_status:'switch.b'},[mk('switch.b','off')]); c.sr.querySelector('.pw').click(); ok('blanket button toggles the switch',JSON.stringify(c.h.calls.pop())===JSON.stringify(['switch','toggle',{entity_id:'switch.b'}]));
+ c=card('heated-blanket',{entity_status:'sensor.b',entity_power:'sensor.p'},[mk('sensor.b','on'),mk('sensor.p',80,W)]); ok('blanket no button without a switch entity',c.sr.getElementById('hbctl').classList.contains('hide'));
+ // niveau : LED allumées selon le niveau, + / − écrit une seule fois (number)
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_heat_level:'number.l',max_level:5},[mk('switch.b','on'),mk('number.l',3,{min:1,max:5,step:1})]);
+ ok('blanket level LEDs lit (3/5)',c.sr.querySelectorAll('.lr .led.on').length===3,c.sr.querySelectorAll('.lr .led.on').length);
+ ok('blanket level tile shows 3 / 5',/^3/.test(c.sr.querySelector('.tile[data-k="level"] .v').textContent)&&!c.sr.querySelector('.tile[data-k="level"]').classList.contains('hide'));
+ c.sr.querySelector('.stp[data-key="level1"] .tb.p').click(); ok('blanket + shows the pending level',/^4/.test(c.sr.querySelector('.stp[data-key="level1"] .val').textContent),c.sr.querySelector('.stp[data-key="level1"] .val').textContent);
+ await new Promise((r)=>setTimeout(r,800)); ok('blanket + writes number.set_value once',JSON.stringify(c.h.calls.slice(-1)[0])===JSON.stringify(['number','set_value',{entity_id:'number.l',value:4}])&&c.h.calls.length===1,JSON.stringify(c.h.calls));
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_heat_level:'select.l'},[mk('switch.b','on'),mk('select.l','medium',{options:['low','medium','high']})]);
+ ok('blanket select level 2/3',c.sr.querySelectorAll('.lr .led.on').length===Math.round(2/3*5),c.sr.querySelectorAll('.lr .led.on').length);
+ c.sr.querySelector('.stp[data-key="level1"] .tb.p').click(); await new Promise((r)=>setTimeout(r,800)); ok('blanket select level writes select_option',JSON.stringify(c.h.calls.slice(-1)[0])===JSON.stringify(['select','select_option',{entity_id:'select.l',option:'high'}]),JSON.stringify(c.h.calls));
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_heat_level:'number.l'},[mk('switch.b','on'),mk('number.l',0,{min:0,max:5,step:1})]); ok('blanket level 0 = off',/^off/.test(hc(c)),hc(c));
+ // consigne : climate → set_temperature
+ c=card('heated-blanket',{entity_status:'climate.b',entity_target_temp:'climate.b'},[mk('climate.b','heat',{hvac_action:'heating',temperature:38,min_temp:20,max_temp:45,target_temp_step:1})]);
+ c.sr.querySelector('.stp[data-key="target1"] .tb.m').click(); await new Promise((r)=>setTimeout(r,800)); ok('blanket target − writes climate.set_temperature',JSON.stringify(c.h.calls.slice(-1)[0])===JSON.stringify(['climate','set_temperature',{entity_id:'climate.b',temperature:37}]),JSON.stringify(c.h.calls));
+ // minuterie et arrêt automatique
+ c=card('heated-blanket',{entity_status:'switch.b',entity_timer:'sensor.t',entity_auto_off:'timer.a'},[mk('switch.b','on'),mk('sensor.t',75,{unit_of_measurement:'min'}),mk('timer.a','active',{remaining:'0:45:00'})]);
+ ok('blanket timer 1 h 15',/1 h 15/.test(c.sr.querySelector('.tile[data-k="timer"] .v').textContent),c.sr.querySelector('.tile[data-k="timer"] .v').textContent);
+ ok('blanket auto shut-off 45 min (timer helper)',/45 min/.test(c.sr.querySelector('.tile[data-k="auto_off"] .v').textContent),c.sr.querySelector('.tile[data-k="auto_off"] .v').textContent);
+ // double couverture : deux zones indépendantes
+ c=card('heated-blanket',{entity_switch:'switch.b1',entity_switch2:'switch.b2',entity_heat_level:'number.l1',entity_heat_level2:'number.l2'},[mk('switch.b1','on'),mk('switch.b2','off'),mk('number.l1',5,{min:1,max:5,step:1}),mk('number.l2',2,{min:1,max:5,step:1})]);
+ ok('blanket dual: 2 zones, 2 buttons',c.sr.querySelectorAll('.zg').length===2&&c.sr.querySelectorAll('.pw').length===2);
+ ok('blanket dual: zone 1 heating, zone 2 off',c.sr.querySelector('.zg[data-z="1"]').classList.contains('h')&&c.sr.querySelector('.zg[data-z="2"]').classList.contains('o'));
+ c.sr.querySelectorAll('.pw')[1].click(); ok('blanket dual: zone 2 button toggles switch 2',JSON.stringify(c.h.calls.pop())===JSON.stringify(['switch','toggle',{entity_id:'switch.b2'}]));
+ // double couverture sur deux prises : chaque zone a sa puissance (état, « prête », tuiles, coût additionné)
+ c=card('heated-blanket',{entity_switch:'switch.b1',entity_switch2:'switch.b2',entity_power:'sensor.p1',entity_power2:'sensor.p2',entity_energy:'sensor.e1',entity_energy2:'sensor.e2',price_per_kwh:0.5,labels:{zone1:'Ab',zone2:'Mark'}},[mk('switch.b1','on'),mk('switch.b2','on'),mk('sensor.p1',60,W),mk('sensor.p2',1,W),mk('sensor.e1',1,{unit_of_measurement:'kWh'}),mk('sensor.e2',500,{unit_of_measurement:'Wh'})]);
+ ok('blanket 2 plugs: zone 1 heating, zone 2 ready from its own power',c.sr.querySelector('.zg[data-z="1"]').classList.contains('h')&&c.sr.querySelector('.zg[data-z="2"]').classList.contains('r'));
+ ok('blanket 2 plugs: power tiles per zone, named after the zones',!c.sr.querySelector('.tile[data-k="power2"]').classList.contains('hide')&&/^1/.test(c.sr.querySelector('.tile[data-k="power2"] .v').textContent)&&/Mark/.test(c.sr.querySelector('.tile[data-k="power2"] .lbl').textContent)&&/Ab/.test(c.sr.querySelector('.tile[data-k="power"] .lbl').textContent),c.sr.querySelector('.tile[data-k="power2"] .lbl').textContent);
+ ok('blanket 2 plugs: cost adds both energies (1 + 0.5 kWh × 0.5)',/^0[.,]75/.test(c.sr.querySelector('.tile[data-k="cost"] .v').textContent),c.sr.querySelector('.tile[data-k="cost"] .v').textContent);
+ c=card('heated-blanket',{entity_power:'sensor.p1',entity_power2:'sensor.p2'},[mk('sensor.p1',0,W),mk('sensor.p2',70,W)]); ok('blanket 2 plugs, power only: zone 2 heating on its own',c.sr.querySelector('.zg[data-z="1"]').classList.contains('o')&&c.sr.querySelector('.zg[data-z="2"]').classList.contains('h')&&/^heating/.test(hc(c)),hc(c));
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_power:'sensor.p'},[mk('switch.b','on'),mk('sensor.p',60,W)]); ok('blanket no power2 tile without entity_power2',c.sr.querySelector('.tile[data-k="power2"]').classList.contains('hide')&&c.sr.querySelectorAll('.zg').length===1);
+ // tap_action toggle : appui sur une moitié = bascule de cette zone
+ c=card('heated-blanket',{entity_switch:'switch.b1',entity_switch2:'switch.b2',tap_action:{action:'toggle'}},[mk('switch.b1','on'),mk('switch.b2','on')]);
+ {const sv=c.sr.querySelector('svg.blk'),hit=(u,v)=>{const m=sv.getScreenCTM();const x=(46+(194-46)*u)*(1-v)+(20+(220-20)*u)*v,y=34+100*v;const p=new DOMPoint(x,y).matrixTransform(m);sv.dispatchEvent(new MouseEvent('click',{bubbles:true,composed:true,clientX:p.x,clientY:p.y}));};
+  hit(0.25,0.6); ok('blanket tap left half toggles zone 1',JSON.stringify(c.h.calls.pop())===JSON.stringify(['switch','toggle',{entity_id:'switch.b1'}]));
+  hit(0.75,0.6); ok('blanket tap right half toggles zone 2',JSON.stringify(c.h.calls.pop())===JSON.stringify(['switch','toggle',{entity_id:'switch.b2'}]));}
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_power:'sensor.p'},[mk('switch.b','on'),mk('sensor.p',60,W)]);
+ {const sv=c.sr.querySelector('svg.blk'),m=sv.getScreenCTM(),p=new DOMPoint(120,90).matrixTransform(m);sv.dispatchEvent(new MouseEvent('click',{bubbles:true,composed:true,clientX:p.x,clientY:p.y}));ok('blanket tap without tap_action does not toggle',c.h.calls.length===0,JSON.stringify(c.h.calls));}
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_switch2:'switch.b',entity_power:'sensor.p'},[mk('switch.b','on'),mk('sensor.p',1.5,W)]); ok('blanket 2 zones on one plug: zone 2 follows the plug power (both ready)',c.sr.querySelector('.zg[data-z="1"]').classList.contains('r')&&c.sr.querySelector('.zg[data-z="2"]').classList.contains('r')&&c.sr.querySelector('.tile[data-k="power2"]').classList.contains('hide'));
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_power:'sensor.p',labels:{ready:'Standby'}},[mk('switch.b','on'),mk('sensor.p',1,W)]); ok('blanket labels override the status badge',c.sr.getElementById('hbbadge').textContent==='Standby',c.sr.getElementById('hbbadge').textContent);
+ ok('blanket no sparkline by default',!c.sr.querySelector('.tile[data-k="power"] .spk').innerHTML);
+ c=card('heated-blanket',{entity_power:'sensor.p',tap_action:{action:'toggle'}},[mk('sensor.p',60,W)]);
+ {let got='';c.el.addEventListener('hass-more-info',(e)=>{got=e.detail.entityId;});const sv=c.sr.querySelector('svg.blk'),m=sv.getScreenCTM(),p=new DOMPoint(120,90).matrixTransform(m);sv.dispatchEvent(new MouseEvent('click',{bubbles:true,composed:true,clientX:p.x,clientY:p.y}));ok('blanket tap without a zone switch keeps the normal action (more-info)',got==='sensor.p'&&c.h.calls.length===0,got+JSON.stringify(c.h.calls));}
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_power:'sensor.p',show_sparklines:true},[mk('switch.b','on'),mk('sensor.p',20,W)]);
+ c.el._hist={'sensor.p':[{t:Date.now()-24*3600e3-5000,v:20}]}; c.el._render();
+ ok('blanket sparkline of an unchanged sensor is drawn flat, not empty',!!c.sr.querySelector('.tile[data-k="power"] .spk polyline'),c.sr.querySelector('.tile[data-k="power"] .spk').innerHTML);
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_power:'sensor.p',show_sparklines:true},[mk('switch.b','on'),mk('sensor.p',60,W)]);
+ c.el._hist={'sensor.p':[{t:Date.now()-20*3600e3,v:5},{t:Date.now()-10*3600e3,v:80},{t:Date.now()-3600e3,v:20}]}; c.el._render();
+ ok('blanket show_sparklines draws a curve in the power tile',!!c.sr.querySelector('.tile[data-k="power"] .spk polyline'),c.sr.querySelector('.tile[data-k="power"] .spk').innerHTML);
+ c=card('heated-blanket',{entity_status:'switch.b'},[mk('switch.b','on')]); ok('blanket single zone by default',c.sr.querySelectorAll('.zg').length===1&&c.sr.querySelectorAll('.pw').length===1);
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_cost:'sensor.c'},[mk('switch.b','on'),mk('sensor.c','0.0312',{unit_of_measurement:'EUR'})]); ok('blanket cost keeps small amounts (0.0312 → 0.0312, not 0)',/^0[.,]0312/.test(c.sr.querySelector('.tile[data-k="cost"] .v').textContent),c.sr.querySelector('.tile[data-k="cost"] .v').textContent);
+ c=card('heated-blanket',{entity_switch:'switch.b',entity_cost:'sensor.c'},[mk('switch.b','on'),mk('sensor.c','1.2345',{unit_of_measurement:'EUR'})]); ok('blanket cost 2 decimals above 1',/^1[.,]23(?!4)/.test(c.sr.querySelector('.tile[data-k="cost"] .v').textContent),c.sr.querySelector('.tile[data-k="cost"] .v').textContent);
+ {const el=document.createElement('appliance-heated-blanket-card');el.setConfig({entity_switch:'switch.b',entity_cost:'sensor.c'});document.getElementById('g').appendChild(el);const h=hassOf([mk('switch.b','on'),mk('sensor.c','0.0312',{unit_of_measurement:'EUR'})]);h.entities={'sensor.c':{display_precision:3}};el.hass=h;const v=el.shadowRoot.querySelector('.tile[data-k="cost"] .v').textContent;ok('blanket cost respects the entity display precision',/^0[.,]031(?!\d)/.test(v),v);}
+ c=card('heated-blanket',{entity_status:'switch.b',compact:true,transparent:true},[mk('switch.b','on')]); ok('blanket compact + transparent',/compact/.test(hc(c))&&c.sr.host.style.getPropertyValue('--ha-card-background')==='transparent',hc(c));
+ document.querySelectorAll('appliance-heated-blanket-card').forEach((e)=>e.remove());
+}
+// interrupteur simple : état, bascule, tuiles (depuis, programmation, puissance), sans entité
+{const hc=(c)=>c.sr.querySelector('ha-card').className, bd=(c)=>c.sr.getElementById('ssbadge').textContent, W={unit_of_measurement:'W',device_class:'power'};
+ let c=card('simple-switch',{entity:'switch.s'},[mk('switch.s','on')]); ok('simple switch on',/^on/.test(hc(c))&&bd(c)==='Marche',hc(c)+bd(c));
+ c=card('simple-switch',{entity:'switch.s'},[mk('switch.s','off')]); ok('simple switch off',/^off/.test(hc(c))&&bd(c)==='Arrêt',hc(c));
+ c=card('simple-switch',{entity:'switch.s'},[mk('switch.s','unavailable')]); ok('simple switch unavailable',/^unavailable/.test(hc(c)),hc(c));
+ c=card('simple-switch',{entity:'switch.s'},[mk('switch.s','off')]); c.sr.querySelector('.rk').dispatchEvent(new MouseEvent('click',{bubbles:true})); ok('simple switch rocker toggles',JSON.stringify(c.h.calls.pop())===JSON.stringify(['switch','toggle',{entity_id:'switch.s'}]));
+ c=card('simple-switch',{entity:'switch.s'},[mk('switch.s','on')]); c.sr.querySelector('.pw').click(); ok('simple switch button toggles',JSON.stringify(c.h.calls.pop())===JSON.stringify(['switch','toggle',{entity_id:'switch.s'}]));
+ c=card('simple-switch',{entity:'switch.s',tap_action:{action:'more-info'}},[mk('switch.s','off')]); c.sr.querySelector('.rk').dispatchEvent(new MouseEvent('click',{bubbles:true})); ok('simple switch tap_action replaces the rocker toggle',c.h.calls.length===0,JSON.stringify(c.h.calls));
+ c=card('simple-switch',{entity:'switch.s'},[mk('switch.s','on')]); ok('simple switch since tile',!c.sr.querySelector('.tile[data-k="since"]').classList.contains('hide')&&/Allumé/.test(c.sr.querySelector('.tile[data-k="since"] .lbl').textContent),c.sr.querySelector('.tile[data-k="since"] .lbl').textContent);
+ c=card('simple-switch',{entity:'switch.s',entity_schedule:'schedule.h',entity_power:'sensor.p'},[mk('switch.s','on'),mk('schedule.h','on'),mk('sensor.p',1200,W)]);
+ ok('simple switch schedule tile',/Active/.test(c.sr.querySelector('.tile[data-k="schedule"] .v').textContent),c.sr.querySelector('.tile[data-k="schedule"] .v').textContent);
+ ok('simple switch power tile (1.2 kW)',/1,2/.test(c.sr.querySelector('.tile[data-k="power"] .v').textContent)&&/kW/.test(c.sr.querySelector('.tile[data-k="power"] .v').textContent),c.sr.querySelector('.tile[data-k="power"] .v').textContent);
+ c=card('simple-switch',{entity_power:'sensor.p'},[mk('sensor.p',80,W)]); ok('simple switch state from power alone',/^on/.test(hc(c))&&c.sr.getElementById('ssctl').classList.contains('hide'),hc(c));
+ c=card('simple-switch',{entity:'switch.s',compact:true,transparent:true},[mk('switch.s','on')]); ok('simple switch compact + transparent',/compact/.test(hc(c))&&c.sr.host.style.getPropertyValue('--ha-card-background')==='transparent',hc(c));
+ document.querySelectorAll('appliance-simple-switch-card').forEach((e)=>e.remove());
+}
+// chaudière fioul : états, niveau de cuve (% / litres), alertes, tuiles
+{const hc=(c)=>c.sr.querySelector('ha-card').className, bd=(c)=>c.sr.getElementById('ofbadge').textContent, tv=(c,k)=>c.sr.querySelector(`.tile[data-k="${k}"] .v`).textContent, W={unit_of_measurement:'W',device_class:'power'};
+ let c=card('oil-furnace',{entity_status:'sensor.s'},[mk('sensor.s','heating')]); ok('oil furnace heating',/^heating/.test(hc(c))&&bd(c)==='Chauffe',hc(c));
+ for(const [s,cls] of [['off','off'],['ignition','ignition'],['purge','cooldown'],['fault','alarm'],['standby','standby']]){c=card('oil-furnace',{entity_status:'sensor.s'},[mk('sensor.s',s)]); ok(`oil furnace ${s} -> ${cls}`,new RegExp('^'+cls).test(hc(c)),hc(c));}
+ c=card('oil-furnace',{entity_power:'sensor.p'},[mk('sensor.p',120,W)]); ok('oil furnace state from power (ignition)',/^ignition/.test(hc(c)),hc(c));
+ c=card('oil-furnace',{entity_power:'sensor.p'},[mk('sensor.p',30,W)]); ok('oil furnace state from power (heating)',/^heating/.test(hc(c)),hc(c));
+ c=card('oil-furnace',{entity_oil_level:'sensor.l'},[mk('sensor.l',40,{unit_of_measurement:'%'})]); ok('oil level % shown, tank fill 40 %',/^40/.test(tv(c,'oil'))&&Math.abs(Number(c.sr.getElementById('ofoilr').getAttribute('height'))-78*0.4)<0.2,c.sr.getElementById('ofoilr').getAttribute('height'));
+ c=card('oil-furnace',{entity_oil_level:'sensor.l',tank_capacity:1000},[mk('sensor.l',40,{unit_of_measurement:'%'})]); ok('oil level % + tank_capacity shows litres',/400 L/.test(tv(c,'oil')),tv(c,'oil'));
+ // #867 : gallons (volume_unit ou système d'unités de Home Assistant)
+ c=card('oil-furnace',{entity_oil_level:'sensor.l',tank_capacity:300,volume_unit:'gal'},[mk('sensor.l',40,{unit_of_measurement:'%'})]); ok('oil gal: % + capacity in gallons',/120 gal/.test(tv(c,'oil')),tv(c,'oil'));
+ c=card('oil-furnace',{entity_oil_level:'sensor.l',tank_capacity:300,volume_unit:'gal'},[mk('sensor.l',75,{unit_of_measurement:'gal'})]); ok('oil gal: sensor in gallons -> 25 %',/^25/.test(tv(c,'oil'))&&/75 gal/.test(tv(c,'oil')),tv(c,'oil'));
+ c=card('oil-furnace',{entity_oil_level:'sensor.l',tank_capacity:300,volume_unit:'gal'},[mk('sensor.l',1135.6,{unit_of_measurement:'L'})]); ok('oil gal: sensor in litres converted to gallons',/^100/.test(tv(c,'oil'))&&/300 gal/.test(tv(c,'oil')),tv(c,'oil'));
+ {const el=document.createElement('appliance-oil-furnace-card'); el.setConfig({entity_oil_level:'sensor.l',tank_capacity:300}); document.getElementById('g').appendChild(el); const hh=hassOf([mk('sensor.l',40,{unit_of_measurement:'%'})]); hh.config={unit_system:{volume:'gal'}}; el.hass=hh; const h={sr:el.shadowRoot}; ok('oil: US unit system -> gallons by default',/120 gal/.test(tv(h,'oil')),tv(h,'oil'));}
+ c=card('oil-furnace',{entity_oil_used:'sensor.u',price_per_gallon:3,volume_unit:'gal'},[mk('sensor.u',10,{unit_of_measurement:'gal'})]); ok('oil gal: cost from price_per_gallon',/30/.test(tv(c,'cost'))&&/10/.test(tv(c,'used')),tv(c,'cost')+tv(c,'used'));
+ c=card('oil-furnace',{entity_oil_level:'sensor.l',tank_capacity:1000},[mk('sensor.l',250,{unit_of_measurement:'L'})]); ok('oil level in L -> 25 %',/^25/.test(tv(c,'oil'))&&Math.abs(Number(c.sr.getElementById('ofoilr').getAttribute('height'))-78*0.25)<0.2,tv(c,'oil'));
+ c=card('oil-furnace',{entity_oil_level:'sensor.l'},[mk('sensor.l',250,{unit_of_measurement:'L'})]); ok('oil level in L without capacity: litres only',/^250/.test(tv(c,'oil'))&&/L/.test(tv(c,'oil')),tv(c,'oil'));
+ c=card('oil-furnace',{entity_oil_level:'sensor.l'},[mk('sensor.l',9,{unit_of_measurement:'%'})]); ok('low oil alert (9 % < 15 %)',/low/.test(hc(c))&&c.sr.getElementById('ofalert').classList.contains('on')&&c.sr.querySelector('.tile[data-k="oil"]').classList.contains('bad'),hc(c));
+ c=card('oil-furnace',{entity_oil_level:'sensor.l',oil_alert:5},[mk('sensor.l',9,{unit_of_measurement:'%'})]); ok('oil_alert threshold is configurable',!/low/.test(hc(c)),hc(c));
+ c=card('oil-furnace',{entity_pressure:'sensor.b'},[mk('sensor.b',0.5,{unit_of_measurement:'bar'})]); ok('low pressure alert',c.sr.getElementById('ofalert').classList.contains('on')&&c.sr.querySelector('.tile[data-k="pressure"]').classList.contains('bad'));
+ c=card('oil-furnace',{entity_pressure:'sensor.b'},[mk('sensor.b',1.5,{unit_of_measurement:'bar'})]); ok('normal pressure: no alert',!c.sr.getElementById('ofalert').classList.contains('on'));
+ c=card('oil-furnace',{entity_status:'sensor.s',entity_flue_temp:'sensor.f',entity_burner_hours:'sensor.h',entity_oil_used:'sensor.u',price_per_liter:1.2},[mk('sensor.s','heating'),mk('sensor.f',350,{unit_of_measurement:'°C'}),mk('sensor.h',4210,{unit_of_measurement:'h'}),mk('sensor.u',10,{unit_of_measurement:'L'})]);
+ ok('hot flue alert',c.sr.getElementById('ofalert').classList.contains('on')&&c.sr.querySelector('.tile[data-k="flue"]').classList.contains('bad'));
+ ok('burner hours tile',/4\s?210/.test(tv(c,'hours')),tv(c,'hours')); ok('cost = used x price_per_liter',/12/.test(tv(c,'cost')),tv(c,'cost'));
+ c=card('oil-furnace',{entity_status:'sensor.s'},[mk('sensor.s','heating')]); ok('oil furnace: tiles hidden without entities',[...c.sr.querySelectorAll('.tile')].every((t)=>t.classList.contains('hide')));
+ c=card('oil-furnace',{entity_status:'sensor.s',entity_power:'sensor.p',show_power:false},[mk('sensor.s','heating'),mk('sensor.p',50,W)]); ok('oil furnace show_power:false hides the tile',c.sr.querySelector('.tile[data-k="power"]').classList.contains('hide'));
+ document.querySelectorAll('appliance-oil-furnace-card').forEach((e)=>e.remove());
+}
+// insert bouilleur : états (entité, circulateur, température de départ), surchauffe, tuiles
+{const hc=(c)=>c.sr.querySelector('ha-card').className, bd=(c)=>c.sr.getElementById('hfbadge').textContent, tv=(c,k)=>c.sr.querySelector(`.tile[data-k="${k}"] .v`).textContent, C={unit_of_measurement:'°C'};
+ let c=card('hydro-fireplace',{entity_status:'sensor.s'},[mk('sensor.s','burning')]); ok('hydro fireplace burning',/^heating/.test(hc(c))&&bd(c)==='En feu',hc(c));
+ for(const [s,cls] of [['off','off'],['on','heating'],['embers','cooling'],['overheat','alarm']]){c=card('hydro-fireplace',{entity_status:'sensor.s'},[mk('sensor.s',s)]); ok(`hydro fireplace ${s} -> ${cls}`,new RegExp('^'+cls).test(hc(c)),hc(c));}
+ c=card('hydro-fireplace',{entity_status:'binary_sensor.f',entity_supply_temp:'sensor.t'},[mk('binary_sensor.f','off'),mk('sensor.t',35,C)]); ok('hydro fireplace status off but water warm -> embers',/^cooling/.test(hc(c)),hc(c));
+ c=card('hydro-fireplace',{entity_supply_temp:'sensor.t'},[mk('sensor.t',62,C)]); ok('hydro fireplace state from supply temp (burning)',/^heating/.test(hc(c))&&/pumpon/.test(hc(c)),hc(c));
+ c=card('hydro-fireplace',{entity_supply_temp:'sensor.t'},[mk('sensor.t',34,C)]); ok('hydro fireplace state from supply temp (embers)',/^cooling/.test(hc(c)),hc(c));
+ c=card('hydro-fireplace',{entity_supply_temp:'sensor.t'},[mk('sensor.t',20,C)]); ok('hydro fireplace state from supply temp (off)',/^off/.test(hc(c)),hc(c));
+ c=card('hydro-fireplace',{entity_circulator:'switch.p'},[mk('switch.p','on')]); ok('hydro fireplace circulator on -> burning, pump spins',/^heating/.test(hc(c))&&/pumpon/.test(hc(c))&&tv(c,'pump')==='Marche',hc(c));
+ c=card('hydro-fireplace',{entity_circulator:'sensor.pw',entity_supply_temp:'sensor.t'},[mk('sensor.pw',2,{unit_of_measurement:'W',device_class:'power'}),mk('sensor.t',55,C)]); ok('hydro fireplace pump in W below threshold: stopped',/^heating/.test(hc(c))&&!/pumpon/.test(hc(c))&&/^2/.test(tv(c,'pump')),hc(c));
+ c=card('hydro-fireplace',{entity_supply_temp:'sensor.t',entity_return_temp:'sensor.r'},[mk('sensor.t',94,C),mk('sensor.r',70,C)]); ok('hydro fireplace overheat alert',/^alarm/.test(hc(c))&&c.sr.getElementById('hfalert').classList.contains('on')&&c.sr.querySelector('.tile[data-k="supply"]').classList.contains('bad'),hc(c));
+ c=card('hydro-fireplace',{entity_supply_temp:'sensor.t',overheat_temp:100},[mk('sensor.t',94,C)]); ok('hydro fireplace overheat_temp configurable',/^heating/.test(hc(c)),hc(c));
+ c=card('hydro-fireplace',{entity_supply_temp:'sensor.t',entity_dhw_temp:'sensor.d',entity_runtime:'sensor.h'},[mk('sensor.t',60,C),mk('sensor.d',52,C),mk('sensor.h',1234,{unit_of_measurement:'h'})]);
+ ok('hydro fireplace DHW on tank display',c.sr.getElementById('hfdsp').textContent==='52°'&&/^52/.test(tv(c,'dhw')),c.sr.getElementById('hfdsp').textContent); ok('hydro fireplace runtime tile',/1\s?234/.test(tv(c,'hours')),tv(c,'hours'));
+ c=card('hydro-fireplace',{entity_status:'sensor.s'},[mk('sensor.s','on')]); ok('hydro fireplace: tiles hidden without entities',[...c.sr.querySelectorAll('.tile')].every((t)=>t.classList.contains('hide')));
+ c=card('hydro-fireplace',{entity_supply_temp:'sensor.t',show_supply:false},[mk('sensor.t',50,C)]); ok('hydro fireplace show_supply:false hides the tile',c.sr.querySelector('.tile[data-k="supply"]').classList.contains('hide'));
+ document.querySelectorAll('appliance-hydro-fireplace-card').forEach((e)=>e.remove());
+}
+// masseur de pieds : état supposé (infrarouge), entités réelles, niveaux, commandes, tuiles
+{const hc=(c)=>c.sr.querySelector('ha-card').className, bd=(c)=>c.sr.getElementById('fmbadge').textContent, btn=(c,f)=>c.sr.querySelector(`.fb[data-f="${f}"]`), bv=(c,f)=>btn(c,f).querySelector('.v').textContent, tv=(c,k)=>c.sr.querySelector(`.tile[data-k="${k}"] .v`).textContent;
+ try{localStorage.clear();}catch(e){}
+ let c=card('foot-massager',{},[]); ok('foot massager: no entity -> off, no button',/^off/.test(hc(c))&&[...c.sr.querySelectorAll('.fb')].every((b)=>b.classList.contains('hide')),hc(c));
+ // infrarouge sans retour d'état : boutons (button / script), état supposé
+ const IR={entity_switch:'button.p',entity_timer:'button.t',entity_heat:'button.h',entity_kneading:'script.k',entity_air:'button.a'}, irs=[mk('button.p','unknown'),mk('button.t','unknown'),mk('button.h','unknown'),mk('script.k','off'),mk('button.a','unknown')];
+ c=card('foot-massager',{...IR,name:'ir1'},irs); ok('foot massager IR: 5 buttons shown',[...c.sr.querySelectorAll('.fb')].every((b)=>!b.classList.contains('hide')));
+ ok('foot massager IR: starts off',/^off/.test(hc(c))&&bv(c,'power')==='Off',hc(c));
+ btn(c,'power').click(); ok('foot massager IR: power -> button.press + assumed on',c.h.calls.some((x)=>x[0]==='button'&&x[1]==='press'&&x[2].entity_id==='button.p')&&/^on/.test(hc(c))&&bd(c)==='Massage',JSON.stringify(c.h.calls)+hc(c));
+ ok('foot massager IR: remaining time shown (15 min)',c.sr.getElementById('fmrem').classList.contains('on')&&/^1[45]:\d\d$/.test(c.sr.getElementById('fmrt').textContent),c.sr.getElementById('fmrt').textContent);
+ btn(c,'kneading').click(); ok('foot massager IR: kneading level 1 (script.turn_on)',c.h.calls.some((x)=>x[0]==='script'&&x[1]==='turn_on')&&/kn1/.test(hc(c))&&bv(c,'kneading')==='Faible',hc(c));
+ btn(c,'kneading').click(); btn(c,'kneading').click(); ok('foot massager IR: kneading level 3',/kn3/.test(hc(c))); btn(c,'kneading').click(); ok('foot massager IR: kneading back to 0',/kn0/.test(hc(c))&&bv(c,'kneading')==='Off',hc(c));
+ btn(c,'air').click(); btn(c,'air').click(); ok('foot massager IR: air level 2',/ar2/.test(hc(c))&&bv(c,'air')==='Moyen',hc(c));
+ btn(c,'heat').click(); ok('foot massager IR: heat on',/ ht/.test(hc(c))&&bv(c,'heat')==='On',hc(c));
+ btn(c,'timer').click(); ok('foot massager IR: duration 15 -> 30',bv(c,'timer')==='30 min'&&/^(29|30):\d\d$/.test(c.sr.getElementById('fmrt').textContent),bv(c,'timer')+c.sr.getElementById('fmrt').textContent);
+ btn(c,'timer').click(); ok('foot massager IR: duration 30 -> 15',bv(c,'timer')==='15 min',bv(c,'timer'));
+ btn(c,'power').click(); ok('foot massager IR: power again -> off, levels reset',/^off/.test(hc(c))&&!/kn[1-3]|ar[1-3]| ht/.test(hc(c))&&!c.sr.getElementById('fmrem').classList.contains('on'),hc(c));
+ // l'état supposé survit à un rechargement de la carte (localStorage)
+ btn(c,'power').click(); c.el.remove(); c=card('foot-massager',{...IR,name:'ir1'},irs); ok('foot massager IR: assumed state restored from storage',/^on/.test(hc(c)),hc(c));
+ // fin de la durée : l'appareil s'arrête tout seul
+ const k=c.el._key(); localStorage.setItem(k,JSON.stringify({on:true,heat:false,kn:2,ar:0,dur:15,t0:Date.now()-16*60000})); c.el.remove(); c=card('foot-massager',{...IR,name:'ir1'},irs); ok('foot massager IR: auto stop after the duration',/^off/.test(hc(c)),hc(c));
+ c=card('foot-massager',{...IR,name:'ir2',assumed_state:false},irs); btn(c,'power').click(); ok('foot massager assumed_state:false: command sent, state unchanged',c.h.calls.length===1&&/^off/.test(hc(c)),hc(c));
+ // action personnalisée (remote.send_command) à la place d'une entité
+ c=card('foot-massager',{name:'ir3',action_switch:{action:'perform-action',perform_action:'remote.send_command',target:{entity_id:'remote.harmony'},data:{device:'1',command:'Power'}}},[]); let ev=null; c.el.addEventListener('hass-action',(e)=>{ev=e.detail;}); btn(c,'power').click();
+ ok('foot massager: action_switch fires the configured action',ev&&ev.config.tap_action.perform_action==='remote.send_command'&&/^on/.test(hc(c)),JSON.stringify(ev)+hc(c));
+ // entités réelles : l'état réel prend le dessus
+ c=card('foot-massager',{name:'r1',entity_switch:'switch.m',entity_kneading:'select.k',entity_air:'select.a',entity_heat:'switch.h',entity_timer:'select.t',entity_remaining:'sensor.r'},
+  [mk('switch.m','on'),mk('select.k','High',{options:['Off','Low','Medium','High']}),mk('select.a','Low',{options:['Low','Medium','High']}),mk('switch.h','on'),mk('select.t','30',{options:['15','30']}),mk('sensor.r',18.7,{unit_of_measurement:'min'})]);
+ ok('foot massager real: on, kneading 3, air 1, heat',/^on/.test(hc(c))&&/kn3/.test(hc(c))&&/ar1/.test(hc(c))&&/ ht/.test(hc(c)),hc(c));
+ ok('foot massager real: remaining 18:42 from the sensor',c.sr.getElementById('fmrt').textContent==='18:42'&&bv(c,'timer')==='30 min',c.sr.getElementById('fmrt').textContent);
+ c=card('foot-massager',{name:'r2',entity_switch:'switch.m'},[mk('switch.m','off')]); btn(c,'power').click(); ok('foot massager real: switch turn_on',c.h.calls.some((x)=>x[0]==='switch'&&x[1]==='turn_on'),JSON.stringify(c.h.calls));
+ c=card('foot-massager',{name:'r3',entity_kneading:'select.k',entity_switch:'switch.m'},[mk('switch.m','on'),mk('select.k','Low',{options:['Low','Medium','High']})]); btn(c,'kneading').click();
+ ok('foot massager real: select_option next level (no off option)',c.h.calls.some((x)=>x[1]==='select_option'&&x[2].option==='Medium'),JSON.stringify(c.h.calls));
+ c=card('foot-massager',{name:'r4',entity_air:'number.a',entity_switch:'switch.m'},[mk('switch.m','on'),mk('number.a',3,{min:0,max:3})]); btn(c,'air').click();
+ ok('foot massager real: number wraps to 0',c.h.calls.some((x)=>x[1]==='set_value'&&x[2].value===0),JSON.stringify(c.h.calls));
+ c=card('foot-massager',{name:'r5',entity_switch:'switch.m'},[mk('switch.m','off')]); ok('foot massager real: off, no remaining block',/^off/.test(hc(c))&&!c.sr.getElementById('fmrem').classList.contains('on'),hc(c));
+ c=card('foot-massager',{name:'r6',entity_power:'sensor.w'},[mk('sensor.w',18,W)]); ok('foot massager: power sensor alone gives the state',/^on/.test(hc(c))&&/18/.test(tv(c,'watts')),hc(c));
+ c=card('foot-massager',{name:'r7',entity_switch:'switch.m'},[mk('switch.m','unavailable')]); ok('foot massager: unavailable',/^unavailable/.test(hc(c))&&btn(c,'power').disabled,hc(c));
+ c=card('foot-massager',{name:'r8',entity_status:'binary_sensor.s',entity_switch:'button.p'},[mk('binary_sensor.s','on'),mk('button.p','unknown')]); ok('foot massager: status entity decides the state',/^on/.test(hc(c)),hc(c));
+ // tuiles : fonctions visibles sans boutons, puissance / énergie toujours
+ c=card('foot-massager',{name:'t1',...IR,show_buttons:false,entity_power:'sensor.w',entity_energy:'sensor.e'},[...irs,mk('sensor.w',0,W),mk('sensor.e',1.5,{unit_of_measurement:'kWh'})]); ok('foot massager: tiles replace buttons when hidden',!c.sr.querySelector('.tile[data-k="kneading"]').classList.contains('hide')&&c.sr.getElementById('fmbtns').classList.contains('hide')&&/1[.,]5/.test(tv(c,'energy')),'');
+ c=card('foot-massager',{name:'t2',...IR,entity_power:'sensor.w'},[...irs,mk('sensor.w',0,W)]); ok('foot massager: function tiles hidden while buttons shown, power tile kept',c.sr.querySelector('.tile[data-k="kneading"]').classList.contains('hide')&&!c.sr.querySelector('.tile[data-k="watts"]').classList.contains('hide'),'');
+ c=card('foot-massager',{name:'t3',...IR,entity_power:'sensor.w',show_power:false},[...irs,mk('sensor.w',0,W)]); ok('foot massager show_power:false hides the tile',c.sr.querySelector('.tile[data-k="watts"]').classList.contains('hide'));
+ try{localStorage.clear();}catch(e){}
+ document.querySelectorAll('appliance-foot-massager-card').forEach((e)=>e.remove());
+}
+// batterie solaire Anker Solix : états, pile de modules, flux
+{const hc=(c)=>c.sr.querySelector('ha-card').className, bd=(c)=>c.sr.getElementById('sbbadge').textContent, tv=(c,k)=>c.sr.querySelector(`.tile[data-k="${k}"] .v`).textContent, hid=(c,k)=>c.sr.querySelector(`.tile[data-k="${k}"]`).classList.contains('hide');
+ let c=card('solarbank',{name:'sb0'},[]); ok('solarbank: no entity -> unavailable',/unavailable/.test(hc(c)),hc(c));
+ const E={entity_soc:'sensor.soc',entity_solar:'sensor.pv',entity_output:'sensor.out',entity_battery_power:'sensor.bat'};
+ c=card('solarbank',{name:'sb1',...E,style:'illustration'},[mk('sensor.soc',60,{unit_of_measurement:'%'}),mk('sensor.pv',400,W),mk('sensor.out',100,W),mk('sensor.bat',300,W)]); ok('solarbank: charging + solar flow',/charging/.test(hc(c))&&/pvon/.test(hc(c))&&/outon/.test(hc(c)),hc(c));
+ ok('solarbank: tiles filled',/60/.test(tv(c,'soc'))&&/400/.test(tv(c,'solar'))&&/100/.test(tv(c,'out')),tv(c,'soc')+tv(c,'solar'));
+ ok('solarbank: single module fills 60%',c.sr.querySelectorAll('.mod').length===1&&Math.abs(+c.sr.querySelector('.fill').getAttribute('height')/ +c.sr.querySelector('.fill').dataset.h-0.6)<0.02);
+ c=card('solarbank',{name:'sb2',...E,expansion:2,style:'illustration'},[mk('sensor.soc',50),mk('sensor.pv',0,W),mk('sensor.out',200,W),mk('sensor.bat',-200,W)]); ok('solarbank: discharging, 3 modules, 1.5 filled',/discharging/.test(hc(c))&&!/pvon/.test(hc(c))&&c.sr.querySelectorAll('.mod').length===3,hc(c));
+ const fl=[...c.sr.querySelectorAll('.fill')].map((f)=>+f.getAttribute('height')/ +f.dataset.h); ok('solarbank: stack fills bottom up',fl[0]>0.98&&Math.abs(fl[1]-0.5)<0.03&&fl[2]<0.02,fl.join());
+ c=card('solarbank',{name:'sb3',...E,invert_power:true},[mk('sensor.soc',60),mk('sensor.pv',0,W),mk('sensor.out',200,W),mk('sensor.bat',200,W)]); ok('solarbank: invert_power',/discharging/.test(hc(c)),hc(c));
+ c=card('solarbank',{name:'sb4',entity_soc:'sensor.soc',entity_solar:'sensor.pv',entity_output:'sensor.out'},[mk('sensor.soc',60),mk('sensor.pv',500,W),mk('sensor.out',150,W)]); ok('solarbank: battery power derived (solar - output)',/charging/.test(hc(c)),hc(c));
+ c=card('solarbank',{name:'sb5',...E,entity_error:'sensor.err'},[mk('sensor.soc',60),mk('sensor.pv',0,W),mk('sensor.out',0,W),mk('sensor.bat',0,W),mk('sensor.err','E12')]); ok('solarbank: error code -> fault + alert',/fault/.test(hc(c))&&/E12/.test(c.sr.getElementById('sbalert').textContent),hc(c));
+ c=card('solarbank',{name:'sb6',...E,entity_error:'sensor.err'},[mk('sensor.soc',60),mk('sensor.pv',0,W),mk('sensor.out',0,W),mk('sensor.bat',0,W),mk('sensor.err','0')]); ok('solarbank: error 0 -> idle',/idle/.test(hc(c)),hc(c));
+ c=card('solarbank',{name:'sb7',...E,entity_cloud:'binary_sensor.cl'},[mk('sensor.soc',60),mk('sensor.pv',0,W),mk('sensor.out',0,W),mk('sensor.bat',0,W),mk('binary_sensor.cl','off')]); ok('solarbank: cloud off -> offline',/offline/.test(hc(c)),hc(c));
+ c=card('solarbank',{name:'sb8',...E,capacity_wh:2700},[mk('sensor.soc',50),mk('sensor.pv',500,W),mk('sensor.out',0,W),mk('sensor.bat',500,W)]); ok('solarbank: time to full',!hid(c,'time')&&/2 h 42/.test(tv(c,'time')),tv(c,'time'));
+ c=card('solarbank',{name:'sb9',...E,show_solar:false,entity_daily_yield:'sensor.d'},[mk('sensor.soc',50),mk('sensor.pv',500,W),mk('sensor.out',0,W),mk('sensor.bat',500,W),mk('sensor.d',3200,{unit_of_measurement:'Wh'})]); ok('solarbank: show_solar:false hides tile, daily yield Wh->kWh',hid(c,'solar')&&/3[.,]2/.test(tv(c,'daily')),tv(c,'daily'));
+ c=card('solarbank',{name:'sp1',...E,expansion:2,show_dock:true},[mk('sensor.soc',50),mk('sensor.pv',500,W),mk('sensor.out',100,W),mk('sensor.bat',400,W)]); const g=c.sr.getElementById('sbgauge');
+ ok('solarbank photo (default): Solarbank + 2 expansion photos, Power Dock, 6 LEDs',c.sr.querySelector('svg.photo')&&c.sr.querySelectorAll('svg > g:not(.refl) image').length===4&&c.sr.querySelectorAll('.dled').length===6,c.sr.querySelectorAll('svg > g:not(.refl) image').length);
+ ok('solarbank photo: light bar gauge at 50%',Math.abs((+g.getAttribute('x2')-68)/(260-68)-0.5)<0.01,g.getAttribute('x2'));
+ c=card('solarbank',{name:'sp2',...E},[mk('sensor.soc',50),mk('sensor.pv',0,W),mk('sensor.out',300,W),mk('sensor.bat',-300,W)]); ok('solarbank photo: single Solarbank, no expansion -> Solarbank only (no Power Dock by default), discharging',c.sr.querySelectorAll('svg > g:not(.refl) image').length===1&&!c.sr.querySelector('.dled')&&/discharging/.test(hc(c))&&/outon/.test(hc(c)),hc(c));
+ c=card('solarbank',{name:'sp3',...E,model:'solarbank4',expansion:1},[mk('sensor.soc',80),mk('sensor.pv',1990,W),mk('sensor.out',360,W),mk('sensor.bat',1600,W)]);
+ ok('solarbank 4: live values on the display',/1[.,]99 kW/.test(c.sr.getElementById('sblin').textContent)&&/360 W/.test(c.sr.getElementById('sblout').textContent)&&/80%/.test(c.sr.getElementById('sblsoc').textContent),c.sr.getElementById('sblin').textContent);
+ c=card('solarbank',{name:'sp6',...E,model:'solarbank_max',expansion:2},[mk('sensor.soc',72),mk('sensor.pv',1990,W),mk('sensor.out',360,W),mk('sensor.bat',1600,W)]);
+ ok('solarbank Max AC: Max AC + 2 BP7000 photos, live values on the display',c.sr.querySelectorAll('svg > g:not(.refl) image').length===3&&/72%/.test(c.sr.getElementById('sblsoc').textContent)&&/360 W/.test(c.sr.getElementById('sblout').textContent),c.sr.getElementById('sblsoc')&&c.sr.getElementById('sblsoc').textContent);
+ ok('solarbank 3: no display overlay',!card('solarbank',{name:'sp4',...E},[mk('sensor.soc',80)]).sr.getElementById('sblin'));
+ c=card('solarbank',{name:'sp5',...E,entity_ac_socket:'sensor.ac'},[mk('sensor.soc',50),mk('sensor.ac',120,W)]); ok('solarbank: backup AC socket power, lit while it supplies',/120 W/.test(c.sr.getElementById('sbac').textContent)&&c.sr.getElementById('sbacg').classList.contains('acon'),c.sr.getElementById('sbac')&&c.sr.getElementById('sbac').textContent);
+ const UN=[{name:'A',model:'solarbank3',expansion:1,entity_soc:'sensor.u1',entity_solar:'sensor.p1',entity_output:'sensor.o1'},{name:'B',model:'solarbank4',entity_soc:'sensor.u2',entity_solar:'sensor.p2',entity_output:'sensor.o2'},{name:'C',model:'solarbank4',expansion:2,entity_soc:'sensor.u3',entity_solar:'sensor.p3',entity_output:'sensor.o3',entity_battery_power:'sensor.b3'}];
+ c=card('solarbank',{name:'su1',units:UN},[mk('sensor.u1',40),mk('sensor.p1',600,W),mk('sensor.o1',100,W),mk('sensor.u2',80),mk('sensor.p2',0,W),mk('sensor.o2',300,W),mk('sensor.u3',10),mk('sensor.p3',0,W),mk('sensor.o3',0,W),mk('sensor.b3',-200,W)]);
+ ok('solarbank units: 3 units + dock, 1+1+1+2 battery photos',c.sr.querySelectorAll('.unit').length===3&&c.sr.querySelectorAll('.unit image').length===6&&c.sr.querySelectorAll('.dled').length===6,c.sr.querySelectorAll('.unit image').length);
+ ok('solarbank units: unit states (charging / discharging / low)',/uchg/.test(c.sr.getElementById('sbu0').getAttribute('class'))&&/udis/.test(c.sr.getElementById('sbu1').getAttribute('class'))&&/sb-warn/.test(c.sr.getElementById('sbu2').style.getPropertyValue('--ulc')),c.sr.getElementById('sbu0').getAttribute('class'));
+ ok('solarbank units: totals summed (solar 600, output 400)',/600/.test(tv(c,'solar'))&&/400/.test(tv(c,'out')),tv(c,'solar')+'/'+tv(c,'out'));
+ ok('solarbank units: SOC averaged by modules (40*2+80+10*3)/6',/^32\D/.test(tv(c,'soc')),tv(c,'soc'));
+ ok('solarbank units: one row per unit, SB4 display per unit',c.sr.querySelectorAll('.urow').length===3&&/80%/.test(c.sr.getElementById('sblsoc1').textContent)&&!c.sr.getElementById('sblin0'));
+ c=card('solarbank',{name:'su2',units:UN.slice(0,2),entity_output:'sensor.dock',show_units:false},[mk('sensor.u1',50),mk('sensor.u2',50),mk('sensor.dock',777,W)]);
+ ok('solarbank units: Power Dock entity wins, show_units:false',/777/.test(tv(c,'out'))&&!c.sr.querySelector('.urow'),tv(c,'out'));
+ document.querySelectorAll('appliance-solarbank-card').forEach((e)=>e.remove());
+}
 // spa gonflable : fonctions indépendantes, couvercle, lumière, défaut, boutons
 {const hc=(c)=>c.sr.querySelector('ha-card').className, bd=(c)=>c.sr.getElementById('spbadge').textContent, W={unit_of_measurement:'W',device_class:'power'};
  const F={entity_heater:'switch.h',entity_filter:'switch.f',entity_bubbles:'switch.b',entity_jets:'switch.j'};
@@ -673,8 +897,8 @@ c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has
  c=card('printer',BR,S('idle','Ready',72,8)); ok('brother ink < 15 % -> low bar + alert',rows(c)[1].classList.contains('low')&&!rows(c)[0].classList.contains('low')&&/Encre faible/.test(al(c)),rows(c)[1].className+al(c));
  c=card('printer',{...BR,ink_low:5},S('idle','Ready',72,8)); ok('brother ink_low option',!rows(c)[1].classList.contains('low'),rows(c)[1].className);
  c=card('printer',{...BR,ink_magenta:'sensor.absent'},S('idle')); ok('brother missing ink entity -> dash',/—/.test(rows(c)[2].textContent),rows(c)[2].textContent);
- c=card('printer',{entity:'sensor.st',ink_black:'sensor.k'},S('idle')); ok('other models: no ink bars',rows(c).length===0);
- c=card('printer',{model:'samsung_c480',entity:'sensor.st',ink_black:'sensor.k'},S('idle')); ok('samsung: no ink bars',rows(c).length===0);
+ c=card('printer',{entity:'sensor.st',ink_black:'sensor.k'},S('idle')); ok('other models: ink bars too',rows(c).length===1);
+ c=card('printer',{model:'samsung_c480',entity:'sensor.st',ink_black:'sensor.k'},S('idle')); ok('samsung: ink bars too',rows(c).length===1);
  c=card('printer',{model:'brother',entity:'sensor.st',ink_black:'sensor.k'},S('idle')); ok('brother alias model',rows(c).length===1&&!!c.sr.querySelector('image'),rows(c).length);
  document.querySelectorAll('appliance-printer-card').forEach((e)=>e.remove());
 }
@@ -699,7 +923,9 @@ c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has
  c=card('humidifier',H,S('on',40,60,'Auto','auto',12)); ok('humidifier low water (12 % <= 20 %): alert + badge + tile',/lowwater/.test(hc(c))&&bd(c)==='Eau basse'&&c.sr.querySelector('.tile[data-k=tank]').classList.contains('warn'),hc(c)+bd(c));
  c=card('humidifier',{...H,water_low:10},S('on',40,60,'Auto','auto',12)); ok('humidifier water_low option',!/lowwater/.test(hc(c)),hc(c));
  c=card('humidifier',{entity:'humidifier.h',low_water:'binary_sensor.l'},[...S(),mk('binary_sensor.l','on')]); ok('humidifier low_water binary sensor',/lowwater/.test(hc(c)),hc(c));
- c=card('humidifier',H,S('off',40,60,'Auto','auto',5)); ok('humidifier off: no low water alert',!/lowwater/.test(hc(c)),hc(c));
+ c=card('humidifier',H,S('off',40,60,'Auto','auto',5)); ok('humidifier off: low water still shown, badge stays Off (#923)',/lowwater/.test(hc(c))&&bd(c)==='Arrêt'&&c.sr.querySelector('.tile[data-k=tank]').classList.contains('warn'),hc(c)+bd(c));
+ c=card('humidifier',{entity:'humidifier.h',low_water:'binary_sensor.l'},[...S('off'),mk('binary_sensor.l','on')]); ok('humidifier off + low_water binary sensor: alert (#923)',/lowwater/.test(hc(c))&&bd(c)==='Arrêt',hc(c)+bd(c));
+ c=card('humidifier',{...H,style:'mijiapro'},S('on',47,60,'Auto','auto',40)); ok('humidifier mijiapro: top display shows humidity, water window filled',c.sr.getElementById('hmpv').textContent==='47'&&Number(c.sr.getElementById('hmxw').getAttribute('height'))>0&&!!c.sr.querySelector('.pfan'),c.sr.getElementById('hmpv').textContent);
  c=card('humidifier',H,[mk('humidifier.h','unavailable')]); ok('humidifier unavailable',/^unavailable/.test(hc(c)),hc(c));
  c=card('humidifier',H,S('on',50,60,'Auto','2')); ok('humidifier LCD shows humidity and fan speed',c.sr.getElementById('hmv').textContent==='50'&&c.sr.getElementById('hmf').textContent==='2',c.sr.getElementById('hmv').textContent+c.sr.getElementById('hmf').textContent);
  c=card('humidifier',H,S()); ok('humidifier LCD fan auto -> A',c.sr.getElementById('hmf').textContent==='A');
@@ -726,7 +952,7 @@ c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has
  c=card('leak-detector',{entity_leak:'binary_sensor.a, binary_sensor.b'},[mk('binary_sensor.a','off'),mk('binary_sensor.b','off')]); ok('leak comma list',/^dry/.test(hc(c))&&/0\/2/.test(c.sr.querySelector('[data-k=probes]').textContent),hc(c));
  c=card('leak-detector',{entity_leak:'binary_sensor.l',entity_valve:'valve.v'},[mk('binary_sensor.l','on'),mk('valve.v','closed')]);
  ok('leak valve closed',/valve_closed/.test(hc(c))&&bd(c)==='Fuite, vanne fermée'&&/Ouvrir la vanne/.test(c.sr.getElementById('lkvalve').textContent),hc(c));
- c.sr.getElementById('lkvalve').click(); ok('leak valve toggle',JSON.stringify(c.h.calls[0])==='["valve","toggle",{"entity_id":"valve.v"}]',JSON.stringify(c.h.calls));
+ c.sr.getElementById('lkvalve').click(); document.querySelector('[role="alertdialog"] button:last-child')?.click(); ok('leak valve toggle',JSON.stringify(c.h.calls[0])==='["valve","toggle",{"entity_id":"valve.v"}]',JSON.stringify(c.h.calls));
  c=card('leak-detector',{entity_leak:'binary_sensor.l',entity_siren:'siren.s'},[mk('binary_sensor.l','on'),mk('siren.s','on')]);
  c.sr.getElementById('lksiren').click(); ok('leak siren off',JSON.stringify(c.h.calls[0])==='["siren","turn_off",{"entity_id":"siren.s"}]',JSON.stringify(c.h.calls));
  c=card('leak-detector',{entity_leak:'binary_sensor.l',entity_siren:'siren.s'},[mk('binary_sensor.l','off'),mk('siren.s','off')]); ok('leak siren hidden when dry',c.sr.getElementById('lksiren').classList.contains('hide'));
@@ -783,7 +1009,20 @@ c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has
 {const TH=(id,v,a={})=>mk(id,v,{unit_of_measurement:'°C',device_class:'temperature',...a}), HU=(id,v)=>mk(id,v,{unit_of_measurement:'%',device_class:'humidity'});
  const rc=(c)=>c.sr.querySelector('ha-card'), chip=(c)=>c.sr.getElementById('chip').textContent, notes=(c)=>c.sr.getElementById('notes').textContent, base={entity_temperature:'sensor.t',entity_humidity:'sensor.h'};
  let c=card('room-climate',base,[TH('sensor.t',21.4),HU('sensor.h',48)]);
- ok('room climate comfort',/ok/.test(rc(c).className)&&chip(c)==='Confort'&&c.sr.getElementById('t').textContent==='21,4'&&c.sr.getElementById('h').textContent==='48 %'&&/Rosée 9,9°/.test(c.sr.getElementById('meta').textContent),rc(c).className+' '+chip(c)+' '+c.sr.getElementById('meta').textContent);
+ {const m2=(x)=>x.sr.getElementById('meta2').textContent, cl=(a={})=>mk('climate.c','heat',{hvac_action:'heating',temperature:21,...a});
+  let v=card('room-climate',{...base,entity_valve_position:'sensor.v'},[TH('sensor.t',21.4),HU('sensor.h',48),mk('sensor.v',45,{unit_of_measurement:'%'})]);
+  ok('room climate valve position (sensor)',/Rosée de la pièce 9,9°/.test(m2(v))&&/Vanne 45 %/.test(m2(v)),m2(v));
+  v=card('room-climate',{...base,entity_climate:'climate.c'},[TH('sensor.t',21.4),HU('sensor.h',48),cl({pi_heating_demand:30})]);
+  ok('room climate valve position (climate attribute)',/Vanne 30 %/.test(m2(v)),m2(v));
+  v=card('room-climate',base,[TH('sensor.t',21.4),HU('sensor.h',48),cl({pi_heating_demand:30})]);
+  ok('room climate valve: no attribute fallback without entity_climate',!/Vanne/.test(m2(v)),m2(v));
+  v=card('room-climate',{...base,entity_valve_position:'sensor.v',show_valve:false},[TH('sensor.t',21.4),HU('sensor.h',48),mk('sensor.v',45)]);
+  ok('room climate show_valve: false hides it',!/Vanne/.test(m2(v)),m2(v));
+  v=card('room-climate',{...base,entity_valve_position:'sensor.v',show_dew_point:false},[TH('sensor.t',21.4),HU('sensor.h',48),mk('sensor.v',0)]);
+  ok('room climate valve 0 % without dew point',m2(v).trim()==='Vanne 0 %',m2(v));
+  v=card('room-climate',{...base,entity_valve_position:'sensor.v'},[TH('sensor.t',21.4),HU('sensor.h',48),mk('sensor.v','unavailable')]);
+  ok('room climate valve unavailable = hidden',!/Vanne/.test(m2(v)),m2(v));}
+ ok('room climate comfort',/ok/.test(rc(c).className)&&chip(c)==='Confort'&&c.sr.getElementById('t').textContent==='21,4'&&c.sr.getElementById('h').textContent==='48 %'&&/Rosée de la pièce 9,9°/.test(c.sr.getElementById('meta2').textContent),rc(c).className+' '+chip(c)+' '+c.sr.getElementById('meta2').textContent);
  c=card('room-climate',base,[TH('sensor.t',26),HU('sensor.h',50)]); ok('room climate warm',/warm/.test(rc(c).className)&&chip(c)==='Chaud',chip(c));
  c=card('room-climate',{...base,comfort_temp_max:27},[TH('sensor.t',26),HU('sensor.h',50)]); ok('room climate comfort threshold from editor',chip(c)==='Confort',chip(c));
  c=card('room-climate',base,[TH('sensor.t',20),HU('sensor.h',30)]); ok('room climate dry',chip(c)==='Sec',chip(c));
@@ -791,7 +1030,7 @@ c=card('garland',{entity:'light.g'},[mk('light.g','off')]); ok('garland off',has
  c=card('room-climate',base,[TH('sensor.t',22),HU('sensor.h',75)]); ok('room climate mould risk',/Risque de moisissure/.test(notes(c)),notes(c));
  c=card('room-climate',{...base,entity_outdoor_temperature:'sensor.o'},[TH('sensor.t',21),HU('sensor.h',62),TH('sensor.o',-5)]); ok('room climate condensation risk (cold outside)',/Risque de condensation/.test(notes(c)),notes(c));
  c=card('room-climate',{...base,entity_outdoor_temperature:'sensor.o',entity_outdoor_humidity:'sensor.oh'},[TH('sensor.t',22),HU('sensor.h',70),TH('sensor.o',8),HU('sensor.oh',80)]);
- ok('room climate advice: air the room (drier outside)',/Aérer : l'air extérieur est plus sec/.test(notes(c))&&/Ext\. 8,0° · 80 %/.test(c.sr.getElementById('meta').textContent),notes(c));
+ ok('room climate advice: air the room (drier outside)',/Aérer : l'air extérieur contient moins d'eau/.test(notes(c))&&/Ext\. 8,0° · 80 %/.test(c.sr.getElementById('meta').textContent),notes(c));
  c=card('room-climate',{...base,entity_outdoor_temperature:'sensor.o',entity_outdoor_humidity:'sensor.oh'},[TH('sensor.t',22),HU('sensor.h',70),TH('sensor.o',30),HU('sensor.oh',80)]); ok('room climate no advice when outside is wetter',!/Aérer/.test(notes(c)),notes(c));
  c=card('room-climate',{...base,entity_window:'binary_sensor.w'},[TH('sensor.t',21),HU('sensor.h',50),mk('binary_sensor.w','on')]); ok('room climate window sensor icon',!c.sr.getElementById('win').hidden,'hidden');
  c=card('room-climate',base,[TH('sensor.t',21),HU('sensor.h',50)]); c.el._live.t=[{t:Date.now()-5*60000,v:21}]; c.el.hass=hassOf([TH('sensor.t',19),HU('sensor.h',50)]);
@@ -889,6 +1128,21 @@ for(const t of ['aquarium','battery','ev-charger','linky','pellet-boiler','robot
  g=clicks('robot-mower-solo',{entity:'lawn_mower.m'},[mk('lawn_mower.m','docked',{battery_level:80})]); ok('robot mower tiles open more-info',/lawn_mower\.m/.test(g),g);
  g=clicks('linky',{entity_power:'sensor.lp',entity_hp:'sensor.hp',entity_hc:'sensor.hc'},[mk('sensor.lp',2300,{unit_of_measurement:'VA'}),mk('sensor.hp',12000,{unit_of_measurement:'kWh'}),mk('sensor.hc',8000,{unit_of_measurement:'kWh'})],'.lcd, #gaugebox svg'); ok('Linky screen and gauge open more-info',g==='sensor.lp,sensor.lp',g);
  const S=customElements.get('appliance-robot-vacuum-solo-card').getStubConfig(hassOf([mk('vacuum.roborock','docked')])); ok('robot vacuum stub picks a vacuum',S.entity==='vacuum.roborock',JSON.stringify(S));}
+// borne VE : puissance d'un capteur en kW (converti) ou déclaré « kW » mais en W (valeur absurde : gardée en W)
+{const ev=(v,u)=>{const el=document.createElement('appliance-ev-charger-card');el.setConfig({entity_power:'sensor.p',max_power:7400});document.getElementById('g').appendChild(el);el.hass=hassOf([mk('sensor.p',v,{unit_of_measurement:u,device_class:'power'})]);return el.shadowRoot.textContent.replace(/\s+/g,' ');};
+ ok('EV charger power in kW is converted (7.2 kW)',/7\.2 ?kW/.test(ev(7.2,'kW')),ev(7.2,'kW'));
+ ok('EV charger power in W (6875.9 W = 6.9 kW)',/6\.9 ?kW/.test(ev(6875.9,'W')),ev(6875.9,'W'));
+ ok('EV charger sensor labelled kW but in W (6875.9 → 6.9 kW, not 6875.9 kW)',/6\.9 ?kW/.test(ev(6875.9,'kW'))&&!/6875/.test(ev(6875.9,'kW')),ev(6875.9,'kW'));
+ document.querySelectorAll('appliance-ev-charger-card').forEach((e)=>e.remove());}
+// aspirateur / tondeuse : durée selon l'unité du capteur (s, min, h) ou texte H:MM:SS
+{const tm=(t,v,u)=>{const el=document.createElement(`appliance-robot-${t}-solo-card`);el.setConfig({entity:t==='vacuum'?'vacuum.r':'lawn_mower.m',entity_time:'sensor.t',show_time:true});document.getElementById('g').appendChild(el);el.hass=hassOf([mk(t==='vacuum'?'vacuum.r':'lawn_mower.m','docked',{battery_level:80}),mk('sensor.t',v,u?{unit_of_measurement:u}:{})]);return el.shadowRoot.textContent.replace(/\s+/g,' ');};
+ ok('vacuum time 1800 s = 30 min',/30 ?min/.test(tm('vacuum',1800,'s')),tm('vacuum',1800,'s'));
+ ok('vacuum time 25 min stays 25 min',/25 ?min/.test(tm('vacuum',25,'min')),tm('vacuum',25,'min'));
+ ok('vacuum time 25 without unit = 25 min',/25 ?min/.test(tm('vacuum',25)),tm('vacuum',25));
+ ok('vacuum time 0.5 h = 30 min',/30 ?min/.test(tm('vacuum',0.5,'h')),tm('vacuum',0.5,'h'));
+ ok('vacuum time 0:12:30 = 13 min',/13 ?min/.test(tm('vacuum','0:12:30')),tm('vacuum','0:12:30'));
+ ok('mower time 3600 s = 1h00',/1h00/.test(tm('mower',3600,'s')),tm('mower',3600,'s'));
+ document.querySelectorAll('appliance-robot-vacuum-solo-card,appliance-robot-mower-solo-card').forEach((e)=>e.remove());}
 // hide_zero_power : tuile puissance masquée à 0 W, affichée dès que l'appareil consomme
 c=card('water-heater',{power:'sensor.p'},[mk('sensor.p',0,W)]); ok('hide_zero_power (default): no power tile at 0 W',!/Puissance/.test(c.sr.getElementById('stats').textContent),c.sr.getElementById('stats').textContent);
 c=card('water-heater',{power:'sensor.p',hide_zero_power:true},[mk('sensor.p',2000,W)]); ok('hide_zero_power: power tile while heating',/Puissance/.test(c.sr.getElementById('stats').textContent),c.sr.getElementById('stats').textContent);
@@ -945,6 +1199,53 @@ c=card('tool-charger',{power:'sensor.p',switch:'switch.s'},[mk('switch.s','off')
 // fridge
 c=card('fridge',{power:'sensor.p',temperature:'sensor.t',freezer_temperature:'sensor.f'},[mk('sensor.p',90,W),mk('sensor.t',4,T),mk('sensor.f',-18,T)]);
 ok('fridge cooling',has(c,'st-cooling'),c.wrap.className); ok('fridge LCD 4°',c.lcd()==='4°',c.lcd()); ok('fridge no alert',!has(c,'alert'));
+// #838 : BBQ — LED rouge clignotante à la cible, consigne réglable (number / input_number)
+{const IN=(id,v)=>mk(id,v,{min:40,max:90,step:5});
+ c=card('bbq-thermometer',{entity:'sensor.p',target:'input_number.t'},[mk('sensor.p',62,T),IN('input_number.t',60)],'en');
+ const re=(cfg,st)=>{c.el.setConfig(cfg);c.h=hassOf(st,'en');c.el.hass=c.h;return c.el.shadowRoot;};
+ let r=c.sr; const led=r.querySelector('.p .led'); ok('bbq ready: LED red (device behaviour), badge still Ready',getComputedStyle(led).stroke.replace(/\s/g,'')==='rgb(255,77,61)'&&/Ready/.test(r.getElementById('bqbadge').textContent),getComputedStyle(led).stroke);
+ const t1=r.querySelector('.tile[data-k="probe1"]'); ok('bbq adjustable target shows + / − buttons',!t1.querySelector('.tb.p').hidden&&!t1.querySelector('.tb.m').hidden);
+ t1.querySelector('.tb.p').click(); t1.querySelector('.tb.p').click(); ok('bbq +: shown at once (70), nothing sent yet',/70/.test(t1.querySelector('.tt').textContent)&&c.h.calls.length===0,t1.querySelector('.tt').textContent);
+ await new Promise(r=>setTimeout(r,900)); ok('bbq +: one input_number.set_value after the pause',c.h.calls.length===1&&c.h.calls[0][0]==='input_number'&&c.h.calls[0][1]==='set_value'&&c.h.calls[0][2].value===70,JSON.stringify(c.h.calls));
+ t1.querySelector('.tt').click(); const sl=r.querySelector('.tile[data-k="probe1"] .tr'); ok('bbq slider opens with entity min / max / step',!sl.hidden&&sl.min==='40'&&sl.max==='90'&&sl.step==='5',sl.min+'/'+sl.max+'/'+sl.step);
+ sl.value='85'; sl.dispatchEvent(new Event('input')); ok('bbq slider drag: no write yet',c.h.calls.length===1,String(c.h.calls.length)); sl.dispatchEvent(new Event('change')); ok('bbq slider release: one write',c.h.calls.length===2&&c.h.calls[1][2].value===85,JSON.stringify(c.h.calls[1]));
+ r=re({entity:'sensor.p',target:'number.t'},[mk('sensor.p',62,T),IN('number.t',90)]); r.querySelector('.tile[data-k="probe1"] .tb.p').click(); await new Promise(r=>setTimeout(r,900)); ok('bbq max respected, domain number',c.h.calls.length===1&&c.h.calls[0][0]==='number'&&c.h.calls[0][2].value===90,JSON.stringify(c.h.calls));
+ r=re({entity:'sensor.p',target:'input_number.t',target_controls:false},[mk('sensor.p',62,T),IN('input_number.t',60)]); ok('bbq target_controls: false hides the buttons',r.querySelector('.tb.p').hidden);
+ r=re({entity:'sensor.p',target:60},[mk('sensor.p',62,T)]); ok('bbq numeric target: no controls',r.querySelector('.tb.p').hidden);}
+// #848 : modèles Blink de la carte caméra
+c=card('camera',{model:'blink_mini2',entity_camera:'camera.c'},[mk('camera.c','idle')]);
+for(const m of ['blink_mini2','blink_outdoor4','dome']){
+  c.el.setConfig({model:m,entity_camera:'camera.c'}); c.el.hass=c.h;
+  const im=c.el.shadowRoot.querySelector('img,image'); ok('camera model '+m,!!im&&String(im.getAttribute('src')||im.getAttribute('href')).startsWith('data:image/webp'),m);
+}
+// #848 : clic sur la caméra = fiche (flux vidéo) de l'entité camera
+c=card('camera',{model:'blink_mini2',entity_camera:'camera.c'},[mk('camera.c','idle')]);
+{let got=null; c.el.addEventListener('hass-more-info',e=>{got=e.detail.entityId});
+ const st=c.sr.querySelector('.stage,.illus,img')||c.sr.querySelector('ha-card'); (c.sr.querySelector('[class*="stage"]')||st).click(); ok('camera click opens live view (more-info camera.c)',got==='camera.c',String(got));}
+// #849 : détecteur plafonnier (ceiling) + position
+c=card('motion-sensor',{model:'ceiling',entity:'binary_sensor.m'},[mk('binary_sensor.m','on',{device_class:'motion'})]);
+for(const pos of [undefined,'top','left','right']){
+  c.el.setConfig({model:'ceiling',position:pos,entity:'binary_sensor.m'}); c.el.hass=c.h;
+  const im=c.el.shadowRoot.querySelectorAll('svg image');
+  ok('motion ceiling position '+(pos||'default'),im.length===1&&im[0].getAttribute('href').startsWith('data:image/webp'),String(im.length));
+}
+// #847 : style E61 (machine à porte-filtre)
+c=card('coffee-maker',{style:'e61',entity:'switch.m',power:'sensor.p'},[mk('switch.m','on'),mk('sensor.p',1200,W)]);
+ok('coffee e61 style: drawing + brewing',!!c.sr.querySelector('.s-e61')&&has(c,'st-brewing')&&c.sr.querySelectorAll('.cf-stream').length===2,c.wrap.className);
+c=card('coffee-maker',{style:'e61',entity:'switch.m',power:'sensor.p'},[mk('switch.m','on'),mk('sensor.p',20,W)]); ok('coffee e61 style: ready (no keep-warm)',has(c,'st-ready'),c.wrap.className);
+// #850 : température congélateur sur l'écran + pastille, seuils min
+c=card('fridge',{power:'sensor.p',temperature:'sensor.t',freezer_temperature:'sensor.f'},[mk('sensor.p',90,W),mk('sensor.t',4,T),mk('sensor.f',-18,T)]);
+ok('fridge LCD shows freezer temp too',c.sr.querySelector('.fr-ftemp')?.textContent==='-18°'&&c.sr.querySelector('.fr-temp').classList.contains('two'),c.sr.querySelector('.fr-ftemp')?.textContent);
+ok('fridge pills fridge + freezer',c.sr.querySelectorAll('.fr-pill').length===2,String(c.sr.querySelectorAll('.fr-pill').length));
+c=card('fridge',{power:'sensor.p',temperature:'sensor.t'},[mk('sensor.p',90,W),mk('sensor.t',4,T)]);
+ok('fridge without freezer sensor: single LCD value',c.sr.querySelector('.fr-ftemp')?.textContent===''&&!c.sr.querySelector('.fr-temp').classList.contains('two'));
+c=card('fridge',{temperature:'sensor.t',freezer_temperature:'sensor.f',min_temperature:2,freezer_min_temperature:-22},[mk('sensor.t',4,T),mk('sensor.f',-25,T)],'en');
+ok('fridge min thresholds: freezer too cold',/Too cold/.test(c.txt()),c.txt());
+c=card('fridge',{temperature:'sensor.t',min_temperature:2},[mk('sensor.t',1,T)],'en'); ok('fridge min threshold: fridge too cold',/Too cold/.test(c.txt()),c.txt());
+for(const fk of ['chest-freezer','drawer-freezer']){
+  c=card(fk,{layout:'split',temperature:'sensor.t',freezer_min_temperature:-20},[mk('sensor.t',-25,T)],'en');
+  ok(fk+' pill in corner + too cold',c.sr.querySelectorAll('.fr-pill').length===1&&/Too cold/.test(c.txt()),c.txt());
+}
 c=card('fridge',{power:'sensor.p',temperature:'sensor.t',door:'binary_sensor.d'},[mk('sensor.p',1,W),mk('sensor.t',10,T),mk('binary_sensor.d','on')]);
 ok('fridge door open + too warm',has(c,'door-open')&&has(c,'warm')&&/Trop chaud/.test(c.txt()),c.wrap.className+' | '+c.txt());
 ok('fridge door transform applied',getComputedStyle(c.sr.querySelector('.fr-door')).transform!=='none');
@@ -1229,7 +1530,7 @@ c=lk([mk('sensor.p',600,VA),mk('sensor.s1',12.5,{...KWH,friendly_name:'Semaine H
 ok('linky indexes as ids: friendly name, unavailable shows —',pages(c).join('|')==='PUISSANCE=600 VA|SEMAINE HP=13 kWh|SENSOR.S2=—',pages(c).join('|'));
 const INJ={entity_injection:'sensor.eait',entity_power_injection:'sensor.sinsti',show_index:false,show_tariff:false};
 c=lk([mk('sensor.p',0,VA),mk('sensor.eait',11256179,WH),mk('sensor.sinsti',1830,VA)],INJ);
-ok('linky injection pages',pages(c).join('|')==='PUISSANCE=0 VA|INJECTION=1830 VA|INDEX INJECTION=11256 kWh',pages(c).join('|'));
+ok('linky injection pages',pages(c).join('|')==='PUISSANCE=0 VA|INJECTION=1830 VA',pages(c).join('|'));
 ok('linky prod LED lit while injecting',vis(c,'ledpw')&&byId(c,'ledp').classList.contains('on'),byId(c,'ledp').className);
 c=lk([mk('sensor.p',900,VA),mk('sensor.eait',11256179,WH),mk('sensor.sinsti',0,VA)],INJ);
 ok('linky prod LED off at 0',vis(c,'ledpw')&&!byId(c,'ledp').classList.contains('on'),byId(c,'ledp').className);
@@ -1237,7 +1538,7 @@ c=lk([mk('sensor.p',900,VA),mk('sensor.eait',11256179,WH),mk('sensor.sinsti',500
 ok('linky show_injection:false hides pages and LED',pages(c).join('|')==='PUISSANCE=900 VA'&&!vis(c,'ledpw'),pages(c).join('|'));
 c=lk([mk('sensor.p',900,VA)]); ok('linky no injection entity: no prod LED',!vis(c,'ledpw'),byId(c,'ledpw').style.display);
 c=lk([mk('sensor.p',900,VA),mk('sensor.eait',11256.179,KWH),mk('sensor.t','HC')],{entity_injection:'sensor.eait',show_index:false,entity_tariff:'sensor.t',language:'en'});
-ok('linky injection + period (en)',pages(c).join('|')==='POWER=900 VA|EXPORT INDEX=11256 kWh|PERIOD=OFF-PEAK HOURS',pages(c).join('|'));
+ok('linky injection + period (en)',pages(c).join('|')==='POWER=900 VA|PERIOD=OFF-PEAK HOURS',pages(c).join('|'));
 // linky three-phase Tempo + injection: indexes and injection live alongside the per-phase gauge
 c=lk([...ph(250,4900,700),...T6.map((k,i)=>mk(`sensor.${k}`,(i+1)*1000000,WH)),mk('sensor.eait',11256179,WH),mk('sensor.sinsti',1830,VA)],
   {...L3,entity_power:'',indexes:T6.map((k)=>({entity:`sensor.${k}`,name:k.replace('_',' ')})),entity_injection:'sensor.eait',entity_power_injection:'sensor.sinsti',show_tariff:false});
@@ -1376,9 +1677,24 @@ ok('card size / grid',typeof c.el.getCardSize()==='number'&&c.el.getGridOptions(
  c=card('sliding-gate',{entity:'binary_sensor.g',invert:true},[mk('binary_sensor.g','on')]); ok('sliding binary invert -> closed',/closed/.test(cls(c)),cls(c));
  ok('binary_sensor without control -> no buttons',c.sr.getElementById('accctl').classList.contains('hide'));
  c=card('sliding-gate',{entity:'binary_sensor.g',entity_power:'sensor.p'},[mk('binary_sensor.g','off'),mk('sensor.p',120,W)]); ok('sliding power above threshold -> moving',/moving/.test(cls(c)),cls(c));
+ // #879 : le dessin réagit tout de suite aux boutons, stop fige, ouverture piéton entrouverte
+ {const pos=(c)=>Number(c.sr.querySelector('.scene, [style*="--acc-p"]')?.style.getPropertyValue('--acc-p')||NaN);
+  c=card('sliding-gate',{entity:'cover.g',travel_time:15,entity_pedestrian:'button.ped'},[mk('cover.g','closed'),mk('button.ped','unknown')]);
+  c.sr.querySelector('[data-a=open]').click(); ok('#879 open press: opening at once, before any state change',/opening/.test(cls(c))&&/moving/.test(cls(c))&&c.sr.querySelector('[data-a=open]').disabled,cls(c));
+  c.sr.querySelector('[data-a=stop]').click(); ok('#879 stop press: movement stops at once (partial or closed, not moving)',!/moving|opening|closing/.test(cls(c)),cls(c));
+  c=card('sliding-gate',{entity:'cover.g',travel_time:15},[mk('cover.g','open')]); c.sr.querySelector('[data-a=close]').click(); ok('#879 close press: closing at once',/closing/.test(cls(c))&&/moving/.test(cls(c)),cls(c));
+  c.el._hass=hassOf([{...mk('cover.g','closing'),last_updated:'x1'}]); c.el._render(); ok('#879 real state takes over once it changes',/closing/.test(cls(c)),cls(c));
+  c=card('sliding-gate',{entity:'cover.g',travel_time:10,entity_pedestrian:'button.ped',pedestrian_time:0.05,pedestrian_position:40},[mk('cover.g','closed'),mk('button.ped','unknown')]);
+  c.sr.querySelector('[data-a=pedestrian]').click(); ok('#879 pedestrian: opening at once + button.press',/opening/.test(cls(c))&&c.h.calls.some((x)=>x[0]==='button'&&x[1]==='press'),cls(c));
+  await new Promise((r)=>setTimeout(r,300)); ok('#879 pedestrian: stops ajar (partial 40 %) after pedestrian_time',/partial/.test(cls(c))&&!/moving/.test(cls(c))&&/40/.test(c.sr.getElementById('accbadge').textContent),cls(c)+c.sr.getElementById('accbadge').textContent);
+ }
  c=card('swing-gate',{entity:'binary_sensor.g',entity_control:'button.b'},[mk('binary_sensor.g','off')]);
  c.sr.querySelector('[data-a=command]').click(); ok('swing impulse -> button.press',JSON.stringify(c.h.calls[0])==='["button","press",{"entity_id":"button.b"}]',JSON.stringify(c.h.calls));
  ok('swing two leaves',c.sr.querySelectorAll('.leaf').length===2);
+ // auto_close : portail à bouton poussoir sans retour de position — l'impulsion (état de l'entité bouton qui change) lance « ouverture », sans auto_close rien ne change
+ c=card('swing-gate',{entity:'button.p',auto_close:60},[mk('button.p','2026-01-01T00:00:00+00:00')]); ok('auto_close: button idle -> closed',/closed/.test(cls(c)),cls(c));
+ c.el.hass=hassOf([mk('button.p','2026-01-01T00:00:09+00:00')]); ok('auto_close: button pulse -> opening',/opening/.test(cls(c)),cls(c));
+ c=card('swing-gate',{entity:'button.p'},[mk('button.p','2026-01-01T00:00:00+00:00')]); c.el.hass=hassOf([mk('button.p','2026-01-01T00:00:09+00:00')]); ok('no auto_close: button pulse -> still closed',/closed/.test(cls(c)),cls(c));
  c=card('garage-door',{entity:'cover.g'},[mk('cover.g','unavailable')]); ok('garage unavailable',/unavailable/.test(cls(c))&&badge(c)==='Indisponible',cls(c)+' '+badge(c));}
 // sauna: heating / ready / cooling / off, climate controls
 {const cls=(c)=>c.sr.querySelector('ha-card').className.trim().split(' ')[0];
@@ -1522,17 +1838,17 @@ ok('card size / grid',typeof c.el.getCardSize()==='number'&&c.el.getGridOptions(
  {const w=(cfg)=>{const c=card('ceiling-spot',{entity:'light.l',compact:true,...cfg},[mk('light.l','on')]); Object.assign(c.el.style,{display:'block',width:'240px',height:'200px'}); return c.sr.querySelector('.stage svg').getBoundingClientRect().width;};
   const full=w({}), half=w({illustration_size:55});
   ok('compact: illustration_size shrinks the illustration',full>150&&Math.abs(half/full-0.55)<0.05,full+' / '+half);}
- {const BR={supported_color_modes:['brightness']}, tile=(c)=>c.sr.querySelector('.tile[data-k="brightness"]'), bs=(c)=>c.sr.getElementById('ltbs');
+ {const BR={supported_color_modes:['brightness']}, tile=(c)=>c.sr.querySelector('.tile[data-k="brightness"]'), bs=(c)=>c.sr.getElementById('ltbs'), stg=(c)=>c.sr.querySelector('.stage');
   c=card('ceiling-spot',{entity:'light.l'},[mk('light.l','on',{...BR,brightness:191})]);
-  ok('ceiling spot: brightness slider by default',tile(c).classList.contains('slide')&&!tile(c).classList.contains('hide')&&bs(c).value==='75',bs(c).value);
+  ok('ceiling spot: brightness slider by default',stg(c).classList.contains('hasbs')&&tile(c).classList.contains('hide')&&bs(c).value==='75',bs(c).value);
   bs(c).value='40'; bs(c).dispatchEvent(new Event('input')); bs(c).dispatchEvent(new Event('change'));
   ok('slider sets brightness_pct',JSON.stringify(c.h.calls[0])==='["light","turn_on",{"entity_id":"light.l","brightness_pct":40}]',JSON.stringify(c.h.calls));
   c=card('ceiling-spot',{entity:'light.l'},[mk('light.l','off',BR)]);
-  ok('slider tile kept (greyed) when off',!tile(c).classList.contains('hide')&&tile(c).classList.contains('dim')&&bs(c).value==='0');
+  ok('slider kept (greyed) when off',stg(c).classList.contains('hasbs')&&c.sr.getElementById('ltsb').classList.contains('dim')&&bs(c).value==='0');
   bs(c).value='0'; bs(c).dispatchEvent(new Event('change')); ok('slider at 0 turns off',JSON.stringify(c.h.calls[0])==='["light","turn_off",{"entity_id":"light.l"}]',JSON.stringify(c.h.calls));
   c=card('ceiling-spot',{entity:'light.l',brightness_slider:false},[mk('light.l','off',BR)]); ok('brightness_slider: false -> plain tile, hidden when off',tile(c).classList.contains('hide')&&!tile(c).classList.contains('slide'));
   c=card('light-bulb',{entity:'light.l'},[mk('light.l','off',BR)]); ok('other lights unchanged: no slider by default',tile(c).classList.contains('hide')&&!tile(c).classList.contains('slide'));
-  c=card('light-bulb',{entity:'light.l',brightness_slider:true},[mk('light.l','on',{...BR,brightness:255})]); ok('slider can be turned on for other lights',tile(c).classList.contains('slide')&&bs(c).value==='100');
+  c=card('light-bulb',{entity:'light.l',brightness_slider:true},[mk('light.l','on',{...BR,brightness:255})]); ok('slider can be turned on for other lights',stg(c).classList.contains('hasbs')&&bs(c).value==='100');
   c=card('ceiling-spot',{entity:'switch.s'},[mk('switch.s','on')]); ok('no slider on a switch',!tile(c).classList.contains('slide'));
  }
  c=card('garden-spotlight',{entity_power:'sensor.p'},[mk('sensor.p',12,W)]);
@@ -1554,6 +1870,21 @@ ok('applianceLang: region dropped, untranslated -> en',window.applianceLang(TT,{
 ok('applianceLocale: untranslated language still formats numbers',window.applianceLocale({},H('pl'))==='pl'&&window.applianceLocale({language:'de'},H('pl'))==='de');
 ok('applianceNum / applianceWatts',window.applianceNum(mk('sensor.x','1,5'))===1.5&&isNaN(window.applianceNum(mk('sensor.x','unknown')))&&window.applianceNum(mk('climate.x','heat',{current_temperature:21.5}))===21.5
   &&window.applianceWatts(mk('sensor.x',1.5,{unit_of_measurement:'kW'}))===1500&&window.applianceWatts(mk('sensor.x',2,{unit_of_measurement:'MW'}))===2e6&&window.applianceWatts(mk('sensor.x',40,{unit_of_measurement:'W'}))===40);
+{const GBW={entity_status:'climate.gb',entity_hot_water_temp:'sensor.hw',entity_cold_water_temp:'sensor.cw',entity_circulator:'switch.circ',entity_circulation_temp:'sensor.ct'};
+ const gs=(circ,cw)=>[mk('climate.gb','heat'),mk('sensor.hw',52.4,{unit_of_measurement:'°C'}),mk('sensor.cw',12.8,{unit_of_measurement:'°C'}),mk('switch.circ',circ),mk('sensor.ct',44.2,{unit_of_measurement:'°C'})].concat(cw?[mk('sensor.cw2',cw,{unit_of_measurement:'W'})]:[]);
+ const tv=(c,k)=>{const t=c.sr.querySelector(`.tile[data-k="${k}"]`);return t.classList.contains('hide')?'hidden':t.querySelector('.v').textContent;};
+ let c=card('gas-boiler',{...GBW,model:'vaillant_ecotec_plus'},gs('on'),'en'); const cl=()=>c.sr.querySelector('ha-card').className;
+ ok('gas boiler: circulation pump on -> loop animated',/\bcirc\b/.test(cl()),cl());
+ ok('gas boiler: hot / cold water tiles',tv(c,'hot_water')==='52.4°C'&&tv(c,'cold_water')==='12.8°C'&&tv(c,'circulation')==='44.2°C',[tv(c,'hot_water'),tv(c,'cold_water'),tv(c,'circulation')].join(' | '));
+ ok('gas boiler photo: temperatures on the pipes, return on the loop',c.sr.getElementById('pv-th').style.display===''&&/52.4/.test(c.sr.getElementById('pv-th').textContent)&&c.sr.getElementById('pv-tr').style.display==='',c.sr.getElementById('pv-th').textContent);
+ c.el.remove(); c=card('gas-boiler',{...GBW,model:'vaillant_ecotec_plus'},gs('off'),'en');
+ ok('gas boiler: circulation pump off -> no loop, no return tag',!/\bcirc\b/.test(cl())&&c.sr.getElementById('pv-tr').style.display==='none',cl());
+ c.el.remove(); c=card('gas-boiler',{...GBW,entity_circulator:'sensor.cw2',entity_circulation_temp:undefined},gs('off',8),'en');
+ ok('gas boiler: circulation pump from power above the threshold',/\bcirc\b/.test(cl())&&tv(c,'circulation')==='On',cl()+' '+tv(c,'circulation'));
+ ok('gas boiler drawing: temperatures on the pipes',c.sr.getElementById('wth').textContent==='52°'&&c.sr.getElementById('wtc').textContent==='13°',c.sr.getElementById('wth').textContent);
+ c.el.remove(); c=card('gas-boiler',{entity_status:'climate.gb'},gs('on'),'en');
+ ok('gas boiler: water tiles hidden without entities',tv(c,'hot_water')==='hidden'&&tv(c,'circulation')==='hidden'&&!/\bcirc\b/.test(cl()));
+ c.el.remove();}
 const gb=card('gas-boiler',{entity_power:'sensor.p'},[mk('sensor.p',1500,{unit_of_measurement:'W'})],'de'); ok('gas boiler numbers follow the HA language (de: 1,5 kW)',/1,5\s*kW/.test(gb.sr.textContent.replace(/<[^>]+>/g,'')),gb.sr.textContent.replace(/\s+/g,' ').slice(-200)); gb.el.remove();
 }
 { // HA profile "Number format" (hass.locale.number_format): standalone and core cards
@@ -1594,6 +1925,10 @@ ok('no page errors',__errors.length===0,__errors.join('; '));
  ok('labels: tile card',lbls(c).includes('Chauffe')&&!lbls(c).includes('Puissance'),lbls(c));
  c=card('battery',{entity_soc:'sensor.b',entity_power:'sensor.p',labels:{power:'Flux'}},[mk('sensor.b',50,{unit_of_measurement:'%'}),mk('sensor.p',300,W)]);
  ok('labels: stat card',lbls(c).includes('Flux'),lbls(c));
+ c=card('battery',{model:'zendure_ac2400',entity_soc:'sensor.b',entity_power:'sensor.p',entity_soc_min:'number.mn',entity_soc_max:'number.mx',entity_mode:'select.m'},[mk('sensor.b',58,{unit_of_measurement:'%'}),mk('sensor.p',300,W),mk('number.mn',10),mk('number.mx',100),mk('select.m','Smart')]);
+ {const lit=[...c.sr.querySelectorAll('.zd-seg.on')].length, tx=c.sr.getElementById('stats').textContent.replace(/\s+/g,' ');
+  ok('battery zendure_ac2400: photo, 4 segments, 3 lit at 58 %',c.sr.querySelector('image').getAttribute('href').startsWith('data:image/webp')&&c.sr.querySelectorAll('.zd-seg').length===4&&lit===3,lit);
+  ok('battery: min / max charge and mode tiles',/10 %\s*Charge min/.test(tx)&&/100 %\s*Charge max/.test(tx)&&/Smart\s*Mode/.test(tx),tx);}
  c=card('battery',{entity_soc:'sensor.b',entity_power:'sensor.p',labels:{power:''}},[mk('sensor.b',50,{unit_of_measurement:'%'}),mk('sensor.p',300,W)]);
  ok('labels: empty falls back',lbls(c).includes('Puissance'),lbls(c));
  c=card('battery',{entity_soc:'sensor.b',entity_power:'sensor.p',labels:{power:'<b class="xss">x</b>'}},[mk('sensor.b',50,{unit_of_measurement:'%'}),mk('sensor.p',300,W)]);
@@ -1706,6 +2041,140 @@ ok('no page errors',__errors.length===0,__errors.join('; '));
  ok('roof window closed, blind down, night',/closed/.test(cls(c))&&/isnight/.test(cls(c))&&badge(c)==='Fermée · Volet baissé'&&v(c,'--bl')==='100',cls(c)+' '+badge(c)+' '+v(c,'--bl'));
  c=card('roof-window',{entity:'cover.w',entity_rain:'binary_sensor.r'},[mk('cover.w','closing',{current_position:20}),mk('binary_sensor.r','on')]);
  ok('roof window closing in the rain, no blind button',/closing/.test(cls(c))&&/rain/.test(cls(c))&&c.sr.querySelector('[data-a=blind]').classList.contains('hide')&&badge(c)==='Fermeture… 20 %',cls(c)+' '+badge(c));
+ // fenêtre à deux vantaux (cover) : ouverture 60 %, boutons, pluie
+ c=card('window',{entity:'cover.f',entity_rain:'binary_sensor.r'},[mk('cover.f','open',{current_position:60,supported_features:15}),mk('binary_sensor.r','off')]);
+ ok('window open 60 %: two sashes drawn, badge',c.sr.querySelectorAll('.wn-sash > g').length===2&&badge(c)==='Ouverte à 60 %',c.sr.querySelectorAll('.wn-sash > g').length+' '+badge(c));
+ c.sr.querySelector('[data-a=close]').click(); ok('window close button -> close_cover',JSON.stringify(c.h.calls[0])==='["cover","close_cover",{"entity_id":"cover.f"}]',JSON.stringify(c.h.calls));
+ c=card('window',{entity_state:'binary_sensor.k'},[mk('binary_sensor.k','on')]); ok('window with a contact sensor only: open',/open/.test(cls(c))&&c.sr.querySelectorAll('.wn-sash > g').length===2,cls(c)+' '+badge(c));
+ // carte météo animée
+ {const fcd=(n)=>Array.from({length:n},(_,k)=>({datetime:new Date(Date.now()+k*86400e3).toISOString(),condition:k%2?'rainy':'sunny',temperature:20+k,templow:10+k,precipitation_probability:k*10}));
+ const W=(st,a={})=>mk('weather.home',st,{temperature:21.4,temperature_unit:'°C',humidity:64,pressure:1012,wind_speed:18,wind_bearing:270,wind_gust_speed:35,wind_speed_unit:'km/h',visibility:10,dew_point:13,apparent_temperature:20,forecast:fcd(7),...a});
+ const wc=(cfg,sts,lang)=>card('weather',{entity:'weather.home',latitude:48.85,longitude:2.35,...cfg},sts,lang);
+ {const w0=document.createElement('appliance-weather-card');let thrown=false;try{w0.setConfig({})}catch(e){thrown=true}document.getElementById('g').appendChild(w0);w0.hass=hassOf([],'en');ok('weather without entity: no error, message to pick one',!thrown&&/Choose a weather entity/.test(w0.shadowRoot.textContent),w0.shadowRoot.textContent.slice(-120))}
+ let c=wc({},[W('rainy'),mk('sun.sun','above_horizon')],'en'); const sc=c.sr.getElementById('wcscene');
+ ok('weather rainy: rain scene, drops, clouds',/sky-rain/.test(sc.className)&&!/night/.test(sc.className)&&sc.querySelectorAll('.rain i').length>20&&sc.querySelectorAll('.cl').length>0,sc.className);
+ ok('weather: temperature, high / low, feels like',/21\.4/.test(c.sr.getElementById('wcbig').textContent)&&/High 20/.test(c.sr.getElementById('wchl').textContent)&&/Feels like 20/.test(c.sr.getElementById('wchl').textContent),c.sr.getElementById('wchl').textContent);
+ ok('weather: daily forecast follows daily_count (5 by default)',c.sr.querySelectorAll('#wcdays .dy').length===5,c.sr.querySelectorAll('#wcdays .dy').length);
+ ok('weather: detail tiles (wind with direction, humidity, pressure, visibility)',c.sr.querySelectorAll('#wctiles .tile').length>=4&&/W/.test(c.sr.querySelector('#wctiles .tile .s').textContent),c.sr.getElementById('wctiles').textContent);
+ ok('weather: sun arc and moon phase',!!c.sr.querySelector('#wcsun svg.arc')&&!!c.sr.querySelector('#wcsun .moon-ph'));
+ ok('weather: radar map 3x3 base tiles centred on the home',c.sr.querySelectorAll('#wcgrid > img').length===9&&!c.sr.getElementById('wcradar').classList.contains('hide'));
+ ok('weather radar: grey Esri base map (no API key, no blocked OSM tiles)',[...c.sr.querySelectorAll('#wcgrid > img')].every(i=>/arcgisonline\.com\/.*Gray_Base\/MapServer\/tile\/7\//.test(i.src)),c.sr.querySelector('#wcgrid > img').src);
+ {const c2=wc({radar_map_url:'https://tiles.example/{z}/{x}/{y}.png'},[W('sunny')]); ok('weather radar: radar_map_url template',/^https:\/\/tiles\.example\/7\/\d+\/\d+\.png$/.test(c2.sr.querySelector('#wcgrid > img').src),c2.sr.querySelector('#wcgrid > img').src);}
+ c=wc({},[W('clear-night'),mk('sun.sun','below_horizon')]); const sn=c.sr.getElementById('wcscene');
+ ok('weather clear night: stars + moon, no sun',/night/.test(sn.className)&&sn.querySelectorAll('.stars i').length>10&&!!sn.querySelector('.moon')&&!sn.querySelector('.sun'),sn.className);
+ c=wc({},[W('sunny'),mk('sun.sun','above_horizon')]); ok('weather sunny: sun with rays, no cloud',!!c.sr.querySelector('#wcscene .sun .rays')&&c.sr.querySelectorAll('#wcscene .cl').length===0);
+ c=wc({},[W('lightning-rainy'),mk('sun.sun','above_horizon')]); ok('weather storm: lightning flash and rain',!!c.sr.querySelector('#wcscene .bolt')&&c.sr.querySelectorAll('#wcscene .rain i').length>0);
+ c=wc({},[W('snowy'),mk('sun.sun','above_horizon')]); ok('weather snow: flakes',c.sr.querySelectorAll('#wcscene .snow i').length>20);
+ c=wc({},[W('fog'),mk('sun.sun','above_horizon')]); ok('weather fog: fog bands',c.sr.querySelectorAll('#wcscene .fogs i').length===3);
+ c=wc({entity_alert:'binary_sensor.vig'},[W('sunny'),mk('binary_sensor.vig','on',{friendly_name:'Vigilance orange orages'})]); const al=c.sr.getElementById('wcalert');
+ ok('weather alert: banner shown with text',!al.classList.contains('hide')&&/orages/.test(al.textContent),al.textContent);
+ c=wc({entity_alert:'binary_sensor.vig'},[W('sunny'),mk('binary_sensor.vig','off')]); ok('weather alert off: banner hidden',c.sr.getElementById('wcalert').classList.contains('hide'));
+ c=wc({show_radar:false,show_daily:false,show_details:false,show_sun:false},[W('sunny')]); ok('weather: sections can be hidden',['wcradar','wcdays','wctiles','wcsun'].every(id=>c.sr.getElementById(id).classList.contains('hide')));
+ c=wc({entity_next_rain:'sensor.nr'},[W('rainy'),mk('sensor.nr','1',{'1_hour_forecast':{'0 min':'Temps sec','5 min':'Pluie faible','10 min':'Pluie modérée','15 min':'Pluie forte'}})]); ok('weather next rain: bars and message',c.sr.querySelectorAll('#wcnr .nr i').length===4&&/within the hour|dans l'heure/.test(c.sr.getElementById('wcnr').textContent),c.sr.getElementById('wcnr').textContent);
+ c=wc({entity_uv:'sensor.uv'},[W('sunny'),mk('sun.sun','above_horizon'),mk('sensor.uv','7')]); ok('weather: UV sensor tile',/UV/i.test(c.sr.getElementById('wctiles').textContent)&&!!c.sr.querySelector('#wctiles .uvbar'));
+ c=wc({},[W('rainy')],'fr'); ok('weather: french interface',/Ressenti/.test(c.sr.getElementById('wchl').textContent),c.sr.getElementById('wchl').textContent);
+ c=wc({animations:false},[W('rainy')]); ok('weather animations:false',c.sr.querySelector('ha-card').classList.contains('noanim'));
+ c.sr.getElementById('wchead').click(); }
+ // tarif variable (HC / HP) : coût = kWh × prix en vigueur à chaque relevé (prix moyen pondéré), pas toute l'énergie au prix actuel
+ {const t0=new Date(new Date().setHours(0,0,0,0)).getTime()/1000, H=3600, hist={'sensor.tarif':[{s:'0.10',lu:t0},{s:'0.20',lu:t0+6*H}],'sensor.e':[{s:'0',lu:t0},{s:'1',lu:t0+3*H},{s:'2',lu:t0+8*H}]};
+ const sync=(v)=>({then(f){f(v);return this},catch(){return this},finally(f){f();return this}});
+ const mkH=(cb)=>{const h=hassOf([mk('sensor.tarif','0.20'),mk('sensor.e','2',{unit_of_measurement:'kWh'}),mk('switch.f','off')],'fr');h.callWS=(m)=>{cb&&cb(m);return sync(hist)};return h};
+ const el=document.createElement('appliance-fan-heater-card');el.setConfig({entity_status:'switch.f',entity_energy:'sensor.e',price_per_kwh:'sensor.tarif'});document.getElementById('g').appendChild(el);el.hass=mkH();
+ ok('variable tariff: cost = kWh x price at the time (2 kWh at 0.10 then 0.20 -> 0,3 and not 0,4)',/Coût0,3€/.test(el.shadowRoot.textContent.replace(/\s+/g,''))&&!/Coût0,4/.test(el.shadowRoot.textContent.replace(/\s+/g,'')),[...el.shadowRoot.querySelectorAll('[id]')].map(x=>x.id+'='+x.textContent.trim().slice(0,30)).join(' ')+' '+[...el.shadowRoot.querySelectorAll('.tile,.t')].map(x=>x.textContent.trim()).join('/'));
+ const e2=document.createElement('appliance-fan-heater-card');e2.setConfig({entity_status:'switch.f',entity_energy:'sensor.e',price_per_kwh:0.2});document.getElementById('g').appendChild(e2);e2.hass=mkH();
+ {const w=document.createElement('appliance-water-heater-card');w.setConfig({entity:'switch.f',energy:'sensor.e',price_per_kwh:'sensor.tarif'});document.getElementById('g').appendChild(w);w.hass=mkH();const tx=w.shadowRoot.textContent.replace(/\s+/g,'');
+ ok('variable tariff on the main cards: weighted cost',/0[,.]3\s?€|0[,.]30/.test(tx)&&!/0[,.]4\s?€|0[,.]40/.test(tx),tx.replace(/.*ha-card\{[^}]*\}/,'').slice(-200));}
+ ok('fixed price unchanged (2 kWh x 0.20 = 0,4)',/Coût0,4€/.test(e2.shadowRoot.textContent.replace(/\s+/g,''))); }
+ // adoucisseur : modèle photo EcoWater, jours de sel, alertes
+ {const ws=(cfg,sts)=>card('water-softener',{model:'ecowater_evo',entity_brine:'binary_sensor.rg',entity_flow:'sensor.fl',entity_salt:'sensor.sl',entity_salt_days:'sensor.sd',entity_alerts:['binary_sensor.low','binary_sensor.err'],...cfg},sts,'en');
+ const base=(o={})=>[mk('binary_sensor.rg','off'),mk('sensor.fl',5,{unit_of_measurement:'L/min'}),mk('sensor.sl',70,{unit_of_measurement:'%'}),mk('sensor.sd',44,{unit_of_measurement:'d'}),mk('binary_sensor.low',o.low||'off',{friendly_name:'Low salt'}),mk('binary_sensor.err','off',{friendly_name:'System error'})];
+ let c=ws({},base()); const cl=()=>c.sr.querySelector('ha-card').className;
+ ok('softener ecowater: photo drawn, service, salt days tile',!!c.sr.querySelector('svg image.evi')&&/service/.test(cl())&&/44/.test(c.sr.querySelector('.tile[data-k=salt_days]').textContent)&&!c.sr.querySelector('.tile[data-k=salt_days]').classList.contains('hide'),cl());
+ c=ws({},base({low:'on'})); ok('softener alert on (low salt): red pill with its name and low-salt state',/lowsalt/.test(cl())&&/Low salt/.test(c.sr.getElementById('wsleak').textContent)&&c.sr.getElementById('wsleak').classList.contains('bad'),cl()+' '+c.sr.getElementById('wsleak').textContent);
+ c=ws({},[mk('binary_sensor.rg','on'),...base().slice(1)]); ok('softener ecowater: regeneration (brine) from the binary sensor',/brine/.test(cl()),cl());}
+ // chauffe-eau thermodynamique : modèle Thermor Aéromax Split (photo)
+ {const th=(st,pw,t)=>card('thermo-heater',{model:'thermor_aeromax_split',entity:'water_heater.t',entity_power:'sensor.pw',entity_temp:'sensor.tm',tank_volume:200},[mk('water_heater.t',st,{current_temperature:t,temperature:58}),mk('sensor.pw',pw,{unit_of_measurement:'W',device_class:'power'}),mk('sensor.tm',t,{unit_of_measurement:'°C'})],'en');
+ let c=th('eco',420,54); const cls=()=>c.sr.querySelector('ha-card').className;
+ ok('thermor aeromax: photo with outdoor unit fan, temperature on the tank, heat pump running (green)',!!c.sr.querySelector('svg.tm image')&&!!c.sr.querySelector('.tm-fan')&&/54/.test(c.sr.getElementById('tm-val').textContent)&&/green/.test(cls()),cls());
+ c=th('electric',1800,43); ok('thermor aeromax: boost with the electric backup',/boost/.test(cls()),cls());
+ c=th('off',0,31); ok('thermor aeromax: off',/off/.test(cls())&&/31/.test(c.sr.getElementById('tm-val').textContent),cls()); }
+ {const rt=(t,cfg={})=>card('thermo-heater',{entity:'water_heater.t',entity_room_temp:'sensor.rt',room_temp_min:7,room_temp_max:35,...cfg},[mk('water_heater.t','eco',{current_temperature:50,temperature:55}),mk('sensor.rt',t,{unit_of_measurement:'°C'})],'en'),rc=(c)=>c.sr.querySelector('.tile[data-k=room]');
+ let c=rt(18.4); ok('thermo room temperature tile, in range (#935)',!rc(c).classList.contains('hide')&&/18\.4/.test(rc(c).textContent)&&!rc(c).classList.contains('lo')&&!rc(c).classList.contains('hi'),rc(c).className+' '+rc(c).textContent);
+ c=rt(4); ok('thermo room temperature below room_temp_min -> lo (blue)',rc(c).classList.contains('lo')&&/cold/.test(rc(c).title),rc(c).className);
+ c=rt(38); ok('thermo room temperature above room_temp_max -> hi (red)',rc(c).classList.contains('hi'),rc(c).className);
+ c=rt(38,{room_temp_max:''}); ok('thermo room temperature without max: no alert',!rc(c).classList.contains('hi'),rc(c).className);
+ c=rt(18,{show_room:false}); ok('thermo show_room: false hides the tile',rc(c).classList.contains('hide')); }
+ // chauffe-eau thermodynamique : compteurs de temps de fonctionnement (pompe à chaleur / appoint)
+ {const rec=new Date(Date.now()-2*60000).toISOString(), old=new Date(Date.now()-3*3600e3).toISOString();
+ const S=(id,st,lc,a={})=>({entity_id:id,state:String(st),attributes:a,last_changed:lc,last_updated:lc});
+ const th=(pl,bl)=>card('thermo-heater',{entity:'water_heater.t',entity_pump_time:'sensor.hp',entity_backup_time:'sensor.bk'},[S('water_heater.t','eco',old,{current_temperature:50,temperature:55}),S('sensor.hp',4521600,pl,{unit_of_measurement:'s'}),S('sensor.bk',27000,bl,{unit_of_measurement:'s'})],'en');
+ let c=th(rec,old); const cls=()=>c.sr.querySelector('ha-card').className, tile=(k)=>c.sr.querySelector(`.tile[data-k=${k}]`);
+ ok('thermo: heat pump time counter moved recently -> heat pump running (green), tiles in hours',/green/.test(cls())&&/1,256 h/.test(tile('pump_time').textContent)&&/7 h 30/.test(tile('backup_time').textContent),cls()+' '+tile('pump_time').textContent+' '+tile('backup_time').textContent);
+ c=th(old,rec); ok('thermo: backup time counter moved recently -> boost',/boost/.test(cls()),cls());
+ c=th(old,old); ok('thermo: counters idle for hours -> pause',/pause/.test(cls()),cls()); }
+ // maison solaire : batterie avec capteurs de charge et de décharge séparés
+ {const W=(id,v)=>mk(id,v,{unit_of_measurement:'W'});
+ let c=card('solar-house',{entity_solar:'sensor.s',entity_grid:'sensor.g',entity_battery_charge:'sensor.bc',entity_battery_discharge:'sensor.bd',entity_battery_soc:'sensor.soc'},[W('sensor.s',0),W('sensor.g',200),W('sensor.bc',0),W('sensor.bd',850),mk('sensor.soc',62,{unit_of_measurement:'%'})],'en');
+ const bt=c.sr.querySelector('.tile[data-k=battery]');
+ ok('solar house: separate discharge sensor -> battery discharging 850 W, house 1,050 W',!bt.classList.contains('hide')&&/Discharging 850 W/.test(bt.textContent)&&/1\.05 kW|1,050 W|1\.1 kW/.test(c.sr.querySelector('.tile[data-k=consumption]').textContent),bt.textContent+' | '+c.sr.querySelector('.tile[data-k=consumption]').textContent);
+ c=card('solar-house',{entity_solar:'sensor.s',entity_grid:'sensor.g',entity_battery_charge:'sensor.bc',entity_battery_discharge:'sensor.bd'},[W('sensor.s',3000),W('sensor.g',-500),W('sensor.bc',1200),W('sensor.bd',0)],'en');
+ ok('solar house: separate charge sensor -> charging 1.2 kW',/Charging 1\.2 kW/.test(c.sr.querySelector('.tile[data-k=battery]').textContent),c.sr.querySelector('.tile[data-k=battery]').textContent); }
+ // maison solaire : tuile Autoconsommation (part de la consommation couverte par le solaire)
+ {const sh=(sts)=>card('solar-house',{entity_solar:'sensor.s',entity_grid:'sensor.g',entity_home:'sensor.h'},sts,'en');
+ const W=(id,v)=>mk(id,v,{unit_of_measurement:'W'}); const tile=(c)=>c.sr.querySelector('.tile[data-k=selfuse]');
+ let c=sh([W('sensor.s',782),W('sensor.g',868),W('sensor.h',1650)]);
+ ok('solar house: self-consumption 782 / 1650 W = 47 %, 782 W from solar',!tile(c).classList.contains('hide')&&/47 %/.test(tile(c).textContent)&&/782 W from solar/.test(tile(c).textContent),tile(c).textContent);
+ c=sh([W('sensor.s',3000),W('sensor.g',-1500),W('sensor.h',1500)]); ok('solar house: surplus exported -> 100 % of the consumption covered',/100 %/.test(tile(c).textContent)&&/1.5 kW from solar/.test(tile(c).textContent),tile(c).textContent);
+ c=sh([W('sensor.s',0),W('sensor.g',900),W('sensor.h',900)]); ok('solar house: no production -> tile hidden',tile(c).classList.contains('hide')); }
+ // spots de piscine (groupe lumières)
+ {const L=(st,a={})=>mk('light.p',st,{brightness:255,rgb_color:[40,170,255],supported_color_modes:['rgb'],...a});
+ let c=card('pool-spot',{entity:'light.p'},[L('on')]); const cls=()=>c.sr.querySelector('ha-card').className;
+ ok('pool spots on: 3 spots drawn (LED lenses), lit in the colour of the light, colour button',/on/.test(cls())&&c.sr.querySelectorAll('svg circle.lit[r="11.5"]').length===3&&/40, ?170, ?255/.test(c.sr.querySelector('ha-card').style.getPropertyValue('--lc'))&&!c.sr.querySelector('[data-a=color]').classList.contains('hide'),cls()+' '+c.sr.querySelector('ha-card').style.getPropertyValue('--lc'));
+ c=card('pool-spot',{entity:'light.p',spot_count:2},[L('on')]); ok('pool spots: spot_count 2',c.sr.querySelectorAll('svg circle.lit[r="11.5"]').length===2);
+ c=card('pool-spot',{entity:'light.p'},[L('off')]); ok('pool spots off',/off/.test(cls())&&!/on/.test(cls().replace('off','')));
+ c=card('pool-spot',{entity:'light.p'},[L('on')]); c.sr.querySelector('[data-a=off]').click(); ok('pool spots: off button -> light.turn_off',JSON.stringify(c.h.calls[0]).includes('turn_off'),JSON.stringify(c.h.calls)); }
+ // poulailler
+ {const C=(o)=>card('chicken-coop',{entity_temperature:'sensor.t',entity_humidity:'sensor.h',entity_heater:'switch.ch',entity_waterer:'switch.ab',entity_door:'cover.d',entity_spare:'switch.sp',spare_name:'Light'},[mk('sensor.t',o.t,{unit_of_measurement:'°C',device_class:'temperature'}),mk('sensor.h',o.h,{unit_of_measurement:'%'}),mk('switch.ch',o.ch),mk('switch.ab',o.ab),mk('cover.d',o.d,{current_position:o.pos}),mk('switch.sp',o.sp||'off')],'en');
+ let c=C({t:18,h:55,ch:'off',ab:'off',d:'open',pos:100}); const cls=()=>c.sr.querySelector('ha-card').className;
+ ok('coop mild: ok, door open, sensor shows 18°',/\bok\b/.test(cls())&&/dopen/.test(cls())&&c.sr.getElementById('ccsens').textContent==='18°',cls());
+ c=C({t:-12,h:62,ch:'on',ab:'on',d:'closed',pos:0,sp:'on'}); ok('coop cold: heating, heated waterer, freezing (icicles), spare lantern, door closed',/heating/.test(cls())&&/\bheat\b/.test(cls())&&/warm/.test(cls())&&/freezing/.test(cls())&&/spon/.test(cls())&&/dclosed/.test(cls())&&!/frozen/.test(cls()),cls());
+ c=C({t:-8,h:84,ch:'on',ab:'off',d:'closed',pos:0}); ok('coop: waterer off below freezing -> water frozen, red alert',/alert/.test(cls())&&/frozen/.test(cls())&&/waterer is off/.test(c.sr.getElementById('ccwarn').textContent),cls());
+ c=C({t:10,h:85,ch:'off',ab:'off',d:'closed',pos:0}); ok('coop: humidity above 80 % -> alert',/alert/.test(cls())&&/Humidity too high/.test(c.sr.getElementById('ccwarn').textContent));
+ c=C({t:10,h:50,ch:'off',ab:'off',d:'closed',pos:0}); c.sr.querySelector('[data-a=heater]').click(); c.sr.querySelector('[data-a=open]').click();
+ ok('coop buttons: heater toggle, door open_cover',JSON.stringify(c.h.calls[0])==='["switch","toggle",{"entity_id":"switch.ch"}]'&&JSON.stringify(c.h.calls[1])==='["cover","open_cover",{"entity_id":"cover.d"}]',JSON.stringify(c.h.calls)); }
+ // box internet : extra_tiles
+ {const c=card('internet-box',{entity_download:'sensor.dl',extra_tiles:[{entity:'sensor.fan',name:'Fan',icon:'mdi:fan'},'sensor.tmp','sensor.gone']},[mk('sensor.dl',120,{unit_of_measurement:'Mbit/s'}),mk('sensor.fan',1800,{unit_of_measurement:'rpm'}),mk('sensor.tmp',52,{unit_of_measurement:'°C',friendly_name:'CPU temp'}),mk('sensor.gone','unavailable')],'en');
+ const ex=[...c.sr.querySelectorAll('.tile.extra')];
+ ok('internet box: extra_tiles shown (fan, temperature), unavailable one hidden',ex.length===2&&/Fan/.test(ex[0].textContent)&&/1,800/.test(ex[0].textContent)&&/CPU temp/.test(ex[1].textContent),ex.map(e=>e.textContent).join(' | '));
+ ex[0].click(); ok('internet box: extra tile opens more-info',!!ex[0]); }
+ // box internet : FRITZ!Box (voyants), tuiles température CPU / données reçues / envoyées, Wi-Fi par bandes, uptime en horodatage sans device_class
+ {const FB={model:'fritzbox',entity:'binary_sensor.fb',entity_download:'sensor.fbdl',entity_cpu_temp:'sensor.fbt',entity_data_received:'sensor.fbrx',entity_data_sent:'sensor.fbtx',entity_uptime:'sensor.fbup',entity_wifi_24:'switch.fb24',entity_wifi_5:'switch.fb5'};
+  const fs=(con,w24,w5)=>[mk('binary_sensor.fb',con),mk('sensor.fbdl',8,{unit_of_measurement:'kB/s'}),mk('sensor.fbt',62,{unit_of_measurement:'°C'}),mk('sensor.fbrx',415.7,{unit_of_measurement:'GB'}),mk('sensor.fbtx',451.7,{unit_of_measurement:'GB'}),mk('sensor.fbup',new Date(Date.now()-3*86400e3).toISOString()),mk('switch.fb24',w24),mk('switch.fb5',w5)];
+  const tv=(c,k)=>{const t=c.sr.querySelector(`.tile[data-k="${k}"]`);return t.classList.contains('hide')?'hidden':t.querySelector('.v').textContent;};
+  let c=card('internet-box',FB,fs('on','on','off'),'en'); const hc=()=>c.sr.querySelector('ha-card').className;
+  ok('fritzbox: photo + 5 LEDs',!!c.sr.querySelector('image.photo')&&c.sr.querySelectorAll('.fbl').length===5);
+  ok('fritzbox: online, Wi-Fi on from a band switch',/online/.test(hc())&&/wifion/.test(hc()),hc());
+  ok('internet box: CPU temperature, received, sent tiles',tv(c,'cpu_temp')==='62°C'&&tv(c,'data_received')==='416GB'&&tv(c,'data_sent')==='452GB',[tv(c,'cpu_temp'),tv(c,'data_received'),tv(c,'data_sent')].join(' | '));
+  ok('internet box: uptime from an ISO timestamp without device_class',/^3\s*d/.test(tv(c,'uptime')),tv(c,'uptime'));
+  c.el.remove(); c=card('internet-box',FB,fs('on','off','off'),'en');
+  ok('fritzbox: WLAN LED off when every band is off',!/wifion/.test(hc()),hc());
+  c.el.remove(); c=card('internet-box',FB,fs('off','on','on'),'en');
+  ok('fritzbox: offline',/offline/.test(hc()),hc());
+  c.el.remove(); c=card('internet-box',{...FB,illustration:'svg'},fs('on','on','on'),'en');
+  ok('fritzbox: drawing',!c.sr.querySelector('image.photo')&&c.sr.querySelectorAll('.fbl').length===5);
+  c.el.remove(); c=card('internet-box',{entity_download:'sensor.fbdl'},fs('on','on','on'),'en');
+  ok('internet box: new tiles hidden without entity',tv(c,'cpu_temp')==='hidden'&&tv(c,'data_sent')==='hidden');
+  c.el.remove();}
+ // CSS utilisateur (card_mod, <style> injecté) : doit l'emporter sur les styles de la bibliothèque (@layer), quel que soit l'ordre
+ {const c=card('ac-split',{entity:'climate.c'},[CL('cool','cooling')]);const st=document.createElement('style');st.textContent='.illus{width:77px;padding:0}';c.sr.appendChild(st);const il=c.sr.querySelector('.illus');ok('user <style> overrides library .illus (@layer)',getComputedStyle(il).width==='77px'||il.getBoundingClientRect().width===77,getComputedStyle(il).width);}
+ // porte coulissante et capteurs d'ouverture supplémentaires (carte porte / fenêtre)
+ {const dcls=(c)=>c.sr.querySelector('ha-card').className.trim().split(' ')[0], dbd=(c)=>c.sr.getElementById('dsbadge').textContent, chips=(c)=>[...c.sr.querySelectorAll('.chip')].map((x)=>x.textContent+(x.classList.contains('open')?'*':'')).join(',');
+  let d=card('door-sensor',{model:'sliding_door',entity:'binary_sensor.a'},[mk('binary_sensor.a','off')]); ok('sliding door closed, no chips',dcls(d)==='closed'&&chips(d)===''&&d.sr.querySelector('#dsscene polygon'),dcls(d)+' '+chips(d));
+  d=card('door-sensor',{model:'sliding_door',entity:'binary_sensor.a',entities:['binary_sensor.b',{entity:'binary_sensor.c',name:'Vantail 2'},'binary_sensor.a']},[mk('binary_sensor.a','off',{friendly_name:'Contact'}),mk('binary_sensor.b','on',{friendly_name:'Poignée'}),mk('binary_sensor.c','off')]);
+  ok('extra opening sensor open -> door open, one chip per sensor (no duplicate)',dcls(d)==='open'&&dbd(d)==='Ouverte'&&chips(d)==='Contact,Poignée*,Vantail 2',dcls(d)+' '+chips(d));
+  d=card('door-sensor',{entity:'binary_sensor.a',entities:['binary_sensor.b']},[mk('binary_sensor.a','off'),mk('binary_sensor.b','off')]); ok('all sensors closed -> closed',dcls(d)==='closed',dcls(d));
+  d=card('door-sensor',{entity:'binary_sensor.a',entities:['binary_sensor.b']},[mk('binary_sensor.a','unavailable'),mk('binary_sensor.b','on')]); ok('main sensor unavailable, extra open -> open',dcls(d)==='open',dcls(d));
+  document.querySelectorAll('appliance-door-sensor-card').forEach((e)=>e.remove());}
  document.querySelectorAll('appliance-roof-window-card').forEach((e)=>e.remove());
  c=card('roller-shutter',{entity:'cover.v'},[mk('cover.v','unavailable')]); ok('roller unavailable',/unavailable/.test(cls(c))&&badge(c)==='Indisponible');
  // invert: position remontée à l'envers (Tuya), 100 = fermé
@@ -1770,12 +2239,13 @@ ok('no page errors',__errors.length===0,__errors.join('; '));
  },300);}
 // display: energy / cost — period cost replaces the kWh tile in cost mode, kWh kept without a valid price
 {const mkd=(display,price)=>{const c=card('dishwasher',{power:'sensor.p',energy:'sensor.e',energy_period:'day',price_per_kwh:price,display},[mk('sensor.p',600,W),mk('sensor.e',1234.5,{unit_of_measurement:'kWh',state_class:'total_increasing'})]);c.h.callWS=()=>Promise.resolve({change:2});c.el.hass={...c.h,states:{...c.h.states}};return c;};
- const d1=mkd('cost',0.25), d2=mkd('energy',0.25), d3=mkd('cost',undefined), d4=mkd(undefined,0.25);
+ const d1=mkd('cost',0.25), d2=mkd('energy',0.25), d3=mkd('cost',undefined), d4=mkd(undefined,0.25), d5=mkd('both',0.25);
  setTimeout(()=>{
   const txt=(c)=>c.sr.getElementById('stats').textContent.replace(/\s+/g,' ');
   ok('display cost: period cost, no kWh',/0,50/.test(txt(d1))&&/Coût du jour/.test(txt(d1))&&!/ 2 kWh/.test(txt(d1)),txt(d1));
   ok('display energy: kWh, no cost',/ 2 kWh/.test(txt(d2))&&!/Coût/.test(txt(d2)),txt(d2));
   ok('display cost without price: kWh kept',/ 2 kWh/.test(txt(d3)),txt(d3));
+  ok('display both: period kWh and period cost',/ 2 kWh/.test(txt(d5))&&/0,50/.test(txt(d5))&&/Coût du jour/.test(txt(d5)),txt(d5));
   ok('default display: unchanged',/ 2 kWh/.test(txt(d4))&&!/Coût du jour/.test(txt(d4)),txt(d4));
  },300);}
 // estimate: remaining / progress from the median duration of past cycles (history), "Fin estimée à", "Bientôt fini"
@@ -1783,12 +2253,16 @@ ok('no page errors',__errors.length===0,__errors.join('; '));
  const hist=(curAgoMin)=>{const pts=[{s:'0',lu:(now-9*24*H)/1000}];[6,4,2].forEach((d,i)=>{const st=now-d*24*H;pts.push({s:'1800',lu:st/1000},{s:'0',lu:(st+(i===1?150:120)*60000)/1000});});pts.push({s:'1900',lu:(now-curAgoMin*60000)/1000});return {'sensor.p':pts};};
  const mke=(ago,extra={},states=[])=>{const c=card('dishwasher',{power:'sensor.p',estimate:true,...extra},[mk('sensor.p',1900,W),...states]);c.h.callWS=()=>Promise.resolve(hist(ago));c.el.hass={...c.h,states:{...c.h.states}};c.el._update(true);return c;};
  const e1=mke(30), e2=mke(130), e3=mke(30,{remaining:'sensor.r'},[mk('sensor.r',10,{unit_of_measurement:'min'})]);
+ const e4=mke(130,{typical_duration:200}), e5=card('dishwasher',{entity:'input_boolean.run',estimate:true,typical_duration:150},[{...mk('input_boolean.run','on'),last_changed:new Date(now-30*60000).toISOString()}]);
  setTimeout(()=>{
   const all=(c)=>c.sr.getElementById('wrap').textContent.replace(/\s+/g,' ');
   ok('estimate: remaining from median (120 min) - 30',/≈ 1 h 30/.test(all(e1))&&/Fin estimée à/.test(all(e1)),all(e1));
   ok('estimate: progress bar',Math.abs(parseFloat(e1.sr.getElementById('barfill').style.width)-25)<1,e1.sr.getElementById('barfill').style.width);
   ok('estimate: over the median -> almost done',/Bientôt fini/.test(all(e2))&&!/≈/.test(all(e2)),all(e2));
   ok('estimate: remaining sensor wins',!/≈/.test(all(e3))&&/Fin à/.test(all(e3)),all(e3));
+  // #882 : typical_duration remplace la médiane, et marche sans capteur de puissance (départ = dernier changement d'état de l'entité)
+  ok('estimate: typical_duration overrides the history median',/≈ 1 h 10/.test(all(e4))&&!/Bientôt fini/.test(all(e4)),all(e4));
+  ok('estimate: typical_duration without power sensor, start from the entity state',/≈ 2 h/.test(all(e5))&&parseFloat(e5.sr.getElementById('barfill').style.width)>15,all(e5)+e5.sr.getElementById('barfill').style.width);
  },300);}
 // PlayStation 5: plug decides off / rest / on / gaming, PSN media_player adds the game
 {const ps=(w,ms,extra={})=>card('ps5',{entity:'media_player.ps5',power:'sensor.p',switch:'switch.s',...extra},[mk('sensor.p',w,W),mk('switch.s','on'),mk('media_player.ps5',ms,{media_title:'Astro Bot'})]);
@@ -1819,9 +2293,14 @@ ok('no page errors',__errors.length===0,__errors.join('; '));
  c=card('washer',{power:'sensor.p',switch:'switch.s',tap_action:{action:'toggle'},hide_zero_power:false},[mk('sensor.p',0,W),mk('switch.s','on')]); e=ev(c); c.sr.querySelector('.stats .tile,[data-entity]')?.click();
  ok('stat tile keeps more-info',e.length===1&&e[0][0]==='hass-more-info'&&!c.h.calls.length,JSON.stringify(e));
  const ch=card('washer',{power:'sensor.p',switch:'switch.s',hold_action:{action:'more-info'},tap_action:{action:'toggle'}},[mk('sensor.p',0,W),mk('switch.s','on')]); const eh=ev(ch);
- il(ch).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));
- setTimeout(()=>{il(ch).dispatchEvent(new PointerEvent('pointerup',{bubbles:true})); il(ch).click();
-  ok('hold: hold_action, then no tap',eh.length===1&&eh[0][0]==='hass-more-info'&&!ch.h.calls.length,JSON.stringify(eh)+JSON.stringify(ch.h.calls));},600);}
+ il(ch).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'}));
+ // souris : rien tant que le bouton est tenu, l'action part au relâchement (#878 : fenêtre de confirmation refermée par le relâchement)
+ setTimeout(()=>{ok('hold (mouse): nothing before release',!eh.length,JSON.stringify(eh)); il(ch).dispatchEvent(new PointerEvent('pointerup',{bubbles:true,composed:true,pointerType:'mouse'})); il(ch).click();
+  setTimeout(()=>ok('hold: hold_action, then no tap',eh.length===1&&eh[0][0]==='hass-more-info'&&!ch.h.calls.length,JSON.stringify(eh)+JSON.stringify(ch.h.calls)),20);},600);
+ // doigt : l'action part au bout de 0,5 s, sans attendre le relâchement
+ const ct=card('washer',{power:'sensor.p',hold_action:{action:'more-info'}},[mk('sensor.p',0,W)]); const et=ev(ct);
+ il(ct).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'touch'}));
+ setTimeout(()=>ok('hold (touch): fires while held',et.length===1&&et[0][0]==='hass-more-info',JSON.stringify(et)),600);}
 // climate / water_heater entity used as temperature or setpoint (state is a mode, values in attributes) — issue #94
 {const D=mk('climate.daikin','off',{current_temperature:20,temperature:25});
  const txt=(c)=>c.sr.getElementById('stats').textContent.replace(/\s+/g,' ');
@@ -1916,8 +2395,12 @@ ok('mini-pc energy tile hidden without entity',card('mini-pc',{entity_cpu:'senso
  ok('nas binary_sensor problem + SSD: warning, bay and SSD alert',cls(c)==='warning'&&c.sr.querySelector('.bay[data-i="1"]').classList.contains('bad')&&!c.sr.querySelector('.bay[data-i="0"]').classList.contains('bad')&&/SSD 1/.test(c.sr.getElementById('nsalert').textContent),c.sr.getElementById('nsalert').textContent);
  c=card('smart-plug',{power:'sensor.p',plug_type:'us'},[mk('sensor.p',40,W)]); const usOk=c.sr.querySelectorAll('.illus svg rect[rx="1.1"]').length===2; c=card('smart-plug',{power:'sensor.p'},[mk('sensor.p',40,W)]);
  ok('smart plug: plug_type us draws two slots and a ground hole, eu keeps the round socket',usOk&&c.sr.querySelectorAll('.illus svg rect[rx="1.1"]').length===0,c.sr.querySelector('.illus')?.innerHTML.slice(0,80));
+ c=card('nas',{model:'ugreen_dh2300',entity_cpu:'sensor.c',entity_drive_1:'binary_sensor.h1'},[mk('sensor.c',10,P),mk('binary_sensor.h1','on')]);
+ ok('nas UGREEN DH2300: photo, 2 bays, 2 disk LEDs + LAN, disk 1 problem lights bay 1 (#936)',c.sr.querySelector('image.photo').getAttribute('href').startsWith('data:image/webp')&&c.sr.querySelectorAll('.bay').length===2&&c.sr.querySelectorAll('.led.dk').length===2&&!!c.sr.querySelector('.led.lk')&&c.sr.querySelector('.bay[data-i="0"]').classList.contains('bad'),c.sr.getElementById('wrap')?.className);
  c=card('nas',{model:'synology_ds224',entity_cpu:'sensor.c',entity_drive_2:'binary_sensor.h2'},[mk('sensor.c',10,P),mk('binary_sensor.h2','on')]);
  ok('nas synology DS224+: photo, 2 bays, 2 disk LEDs, disk 2 problem lights bay 2',c.sr.querySelector('image.photo').getAttribute('href').startsWith('data:image/webp')&&c.sr.querySelectorAll('.bay').length===2&&c.sr.querySelectorAll('.led.dk').length===2&&c.sr.querySelector('.bay[data-i="1"]').classList.contains('bad'),c.sr.getElementById('wrap')?.className);
+ c=card('nas',{model:'synology_ds1812',entity_cpu:'sensor.c',entity_drive_8:'binary_sensor.h8'},[mk('sensor.c',10,P),mk('binary_sensor.h8','on')]);
+ ok('nas synology DS1812+: photo, 8 bays, 8 disk LEDs, link LED, disk 8 problem lights bay 8',c.sr.querySelector('image.photo').getAttribute('href').startsWith('data:image/webp')&&c.sr.querySelectorAll('.bay').length===8&&c.sr.querySelectorAll('.led.dk').length===8&&!!c.sr.querySelector('.led.lk')&&c.sr.querySelector('.bay[data-i="7"]').classList.contains('bad'),c.sr.getElementById('wrap')?.className);
  c=card('nas',{model:'qnap_ts251',entity_volume_free:['sensor.f1','sensor.f2'],entity_uptime:'sensor.u'},[mk('sensor.f1',850,{unit_of_measurement:'GB'}),mk('sensor.f2',1.2,{unit_of_measurement:'TB'}),mk('sensor.u',86400*3+3600*5,{unit_of_measurement:'s'})]);
  ok('nas: free space tile sums several volumes (2,1 To) and uptime tile (3 j 5 h)',/Espace libre\s*2,1\s*To/.test(c.sr.querySelector('.tile[data-k="free"]').textContent.replace(/\s+/g,' '))&&/3 j 5 h/.test(c.sr.querySelector('.tile[data-k="uptime"]').textContent),c.sr.querySelector('.tile[data-k="free"]')?.textContent);
  c=card('nas',{model:'qnap_ts251',entity_cpu:'sensor.c',entity_drive_2:'binary_sensor.h2'},[mk('sensor.c',10,P),mk('binary_sensor.h2','on')]);
@@ -1967,14 +2450,14 @@ ok('mini-pc energy tile hidden without entity',card('mini-pc',{entity_cpu:'senso
   ok(`Portuguese ${locale}: editor labels`, window.applianceEditorLabel('entity_humidity', hassOf([], locale)) === (humidity.includes('humidade') ? 'Humidade' : 'Umidade'));
   const ed = document.createElement('appliance-card-editor');
   ed.hass = hassOf([], locale); ed.setConfig({type:'custom:appliance-card'}); document.body.append(ed);
-  const form = ed.querySelector('ha-form'), options = form.schema[0].selector.select.options;
+  const form = ed.querySelector('ha-form'), options = form.schema.find((f)=>f.name==='appliance').selector.select.options;
   ok(`Portuguese ${locale}: picker regional names`, options.find((o)=>o.value==='appliance-fridge-card')?.label === fridge);
-  ok(`Portuguese ${locale}: picker interface`, form.computeLabel() === 'Tipo de aparelho');
+  ok(`Portuguese ${locale}: picker interface`, form.computeLabel({name:'appliance'}) === 'Tipo de aparelho');
   const labels = options.map((o)=>o.label), sorted = [...labels].sort((a,b)=>a.localeCompare(b, locale.replace('_','-'), {sensitivity:'base'}));
   ok(`Portuguese ${locale}: picker sorting`, JSON.stringify(labels) === JSON.stringify(sorted));
   const nextLocale = fridge === 'Geladeira' ? 'pt-PT' : 'pt-BR';
   ed.hass = hassOf([], nextLocale);
-  const updated = form.schema[0].selector.select.options.find((o)=>o.value==='appliance-fridge-card')?.label;
+  const updated = form.schema.find((f)=>f.name==='appliance').selector.select.options.find((o)=>o.value==='appliance-fridge-card')?.label;
   ok(`Portuguese ${locale}: picker updates on language change`, updated === (nextLocale === 'pt-PT' ? 'Frigorífico' : 'Geladeira'));
   ed.remove();
  }
@@ -2061,8 +2544,127 @@ for (const locale of ['pt','pt-BR']) {
   ok(`Portuguese sync PoE ${locale}: cancel keeps power on`,h.calls.length===0,JSON.stringify(h.calls));
  } finally {window.confirm=previousConfirm;el.remove();}
 }
+// Core cards: unified extra_tiles, icons, and show_sparklines
+{
+ const c=card('washer',{entity:'switch.w',power:'sensor.p',energy:'sensor.e',icons:{power:'mdi:power-plug',energy:'mdi:meter-electric'},extra_tiles:[{entity:'sensor.ex1',name:'Temp',icon:'mdi:thermometer'},{entity:'sensor.gone',name:'Gone'},'sensor.ex2']},
+  [mk('switch.w','on'),mk('sensor.p',120,W),mk('sensor.e',1.5,{unit_of_measurement:'kWh'}),mk('sensor.ex1',42,{unit_of_measurement:'°C'}),mk('sensor.gone','unavailable'),mk('sensor.ex2','ok')]);
+ const icoP=c.sr.querySelector('#stats .tile[data-entity="sensor.p"] ha-icon')?.getAttribute('icon');
+ const icoE=c.sr.querySelector('#stats .tile[data-entity="sensor.e"] ha-icon')?.getAttribute('icon');
+ ok('core icons override power and energy tiles', icoP==='mdi:power-plug'&&icoE==='mdi:meter-electric', `${icoP}|${icoE}`);
+ const ex=c.sr.querySelectorAll('#stats .tile.extra');
+ ok('core extra_tiles renders available tiles and hides unavailable', ex.length===2&&/Temp/.test(ex[0].textContent)&&/42/.test(ex[0].textContent)&&/ok/i.test(ex[1].textContent), [...ex].map(e=>e.textContent).join(' | '));
+ const got=[]; c.el.addEventListener('hass-more-info',e=>got.push(e.detail.entityId));
+ ex[0].click();
+ ok('core extra_tiles click opens extra entity only', got.length===1&&got[0]==='sensor.ex1', JSON.stringify(got));
+ c.el.remove();
+
+ // show_sparklines: true on power & temperature tiles
+ const sp=card('water-heater',{switch:'switch.h',power:'sensor.pw',temperature:'sensor.tp',show_sparklines:true},[mk('switch.h','on'),mk('sensor.pw',900,W),mk('sensor.tp',42,T)]);
+ sp.el.hass=hassOf([mk('switch.h','on'),mk('sensor.pw',1400,W),mk('sensor.tp',48,T)],'fr');
+ const pSpk=sp.sr.querySelector('.tile[data-entity="sensor.pw"] svg.tile-spark polyline.spark-line');
+ const tSpk=sp.sr.querySelector('.tile[data-entity="sensor.tp"] svg.tile-spark polyline.spark-line');
+ ok('core show_sparklines renders SVG trend in power and temperature tiles', !!pSpk&&!!tSpk&&(pSpk.getAttribute('points')||'').includes(' '), `${!!pSpk}|${!!tSpk}`);
+ sp.el.setConfig({switch:'switch.h',power:'sensor.pw',temperature:'sensor.tp',show_sparklines:false});
+ ok('core show_sparklines:false hides SVG trend', !sp.sr.querySelector('svg.tile-spark'));
+ sp.el.remove();
+}
+// appliance-breezer-card
+{
+ const cls=(c)=>c.sr.querySelector('ha-card').className.trim().split(' ')[0];
+ const bz=(cfg,st,lang='ru')=>card('breezer',{entity_status:'fan.bz',entity_heater:'switch.bz_h',entity_damper:'switch.bz_d',entity_co2:'sensor.co2',entity_pm25:'sensor.pm',entity_filter:'sensor.flt',entity_temp:'sensor.t_in',entity_outdoor_temp:'sensor.t_out',entity_power:'sensor.pw',animations:false,...cfg},st,lang);
+ let c=bz({},[mk('fan.bz','off'),mk('switch.bz_h','off'),mk('switch.bz_d','off'),mk('sensor.co2',480,{unit_of_measurement:'ppm'}),mk('sensor.pm',8,{unit_of_measurement:'µg/m³'}),mk('sensor.flt',80,{unit_of_measurement:'%'}),mk('sensor.t_in',21,T),mk('sensor.t_out',5,T),mk('sensor.pw',0,W)]);
+ ok('breezer off -> damper closed', cls(c)==='off'&&!c.sr.querySelector('ha-card').classList.contains('damper-open'), c.sr.querySelector('ha-card').className);
+ c.el.remove();
+ c=bz({},[mk('fan.bz','on',{percentage:40}),mk('switch.bz_h','off'),mk('switch.bz_d','on'),mk('sensor.co2',620,{unit_of_measurement:'ppm'}),mk('sensor.pm',10,{unit_of_measurement:'µg/m³'}),mk('sensor.flt',75,{unit_of_measurement:'%'}),mk('sensor.t_in',18,T),mk('sensor.t_out',16,T),mk('sensor.pw',18,W)]);
+ ok('breezer ventilating + damper open + OLED CO2', cls(c)==='ventilating'&&c.sr.querySelector('ha-card').classList.contains('damper-open')&&c.sr.getElementById('bzoledv').textContent==='620', c.sr.querySelector('ha-card').className);
+ c.el.remove();
+ c=bz({icons:{co2:'mdi:cloud-outline'},extra_tiles:[{entity:'sensor.ex',name:'Extra'}]},[mk('fan.bz','on',{percentage:90}),mk('switch.bz_h','on'),mk('switch.bz_d','on'),mk('sensor.co2',1250,{unit_of_measurement:'ppm'}),mk('sensor.pm',42,{unit_of_measurement:'µg/m³'}),mk('sensor.flt',5,{unit_of_measurement:'%'}),mk('sensor.t_in',22,T),mk('sensor.t_out',-3,T),mk('sensor.pw',650,W),mk('sensor.ex',33,{unit_of_measurement:'%'})]);
+ ok('breezer heating + co2/pm25/filter alerts', cls(c)==='heating'&&c.sr.getElementById('bzalert').classList.contains('on')&&/CO₂/.test(c.sr.getElementById('bzalert').textContent)&&/PM2\.5/.test(c.sr.getElementById('bzalert').textContent), c.sr.getElementById('bzalert').textContent);
+ ok('breezer custom icon + extra_tiles', c.sr.querySelector('.tile[data-k="co2"] ha-icon').getAttribute('icon')==='mdi:cloud-outline'&&c.sr.querySelectorAll('.tile.extra').length===1);
+ c.sr.querySelector('#bzctrls button[data-k="heater"]').click();
+ ok('breezer heater toggle calls service', c.h.calls.some(x=>x[0]==='switch'&&x[1]==='toggle'&&x[2].entity_id==='switch.bz_h'), JSON.stringify(c.h.calls));
+ c.el.remove();
+}
+// appliance-video-doorbell-card
+{
+ const cls=(c)=>c.sr.querySelector('ha-card').className.trim().split(' ')[0];
+ const db=(cfg,st,lang='ru')=>card('video-doorbell',{entity_ring:'binary_sensor.ring',entity_motion:'binary_sensor.mot',entity_person:'binary_sensor.prs',entity_package:'binary_sensor.pkg',entity_battery:'sensor.bat',entity_signal:'sensor.sig',entity_chime:'switch.chime',entity_lock:'lock.door',animations:false,...cfg},st,lang);
+ let c=db({},[mk('binary_sensor.ring','off'),mk('binary_sensor.mot','off'),mk('binary_sensor.prs','off'),mk('binary_sensor.pkg','off'),mk('sensor.bat',85,{unit_of_measurement:'%'}),mk('sensor.sig',-58,{unit_of_measurement:'dBm'}),mk('switch.chime','on'),mk('lock.door','locked')]);
+ ok('video-doorbell idle', cls(c)==='idle'&&c.sr.querySelector('.tile[data-k="battery"]').textContent.includes('85'), c.sr.querySelector('ha-card').className);
+ c.el.remove();
+ c=db({icons:{last_ring:'mdi:doorbell-video'},extra_tiles:[{entity:'sensor.v',name:'Voltage'}]},[mk('binary_sensor.ring','on'),mk('binary_sensor.mot','on'),mk('binary_sensor.prs','on'),mk('binary_sensor.pkg','on'),mk('sensor.bat',12,{unit_of_measurement:'%'}),mk('switch.chime','on'),mk('lock.door','locked'),mk('sensor.v',16,{unit_of_measurement:'V'})]);
+ ok('video-doorbell ringing + lowbat + live RING badge', cls(c)==='ringing'&&c.sr.querySelector('ha-card').classList.contains('lowbat')&&c.sr.getElementById('dblive').textContent==='RING', c.sr.querySelector('ha-card').className);
+ ok('video-doorbell custom icon + extra_tiles', c.sr.querySelector('.tile[data-k="last_ring"] ha-icon').getAttribute('icon')==='mdi:doorbell-video'&&c.sr.querySelectorAll('.tile.extra').length===1);
+ c.sr.querySelector('#dbctrls button[data-k="chime"]').click();
+ ok('video-doorbell chime toggle calls service', c.h.calls.some(x=>x[0]==='switch'&&x[1]==='toggle'&&x[2].entity_id==='switch.chime'), JSON.stringify(c.h.calls));
+ c.el.remove();
+ c=db({entity_camera:'camera.front'},[mk('camera.front','idle',{entity_picture:'/local/door.jpg'}),mk('binary_sensor.ring','off'),mk('binary_sensor.prs','on')]);
+ ok('video-doorbell person state + snapshot img', cls(c)==='person'&&c.sr.getElementById('dbimg').getAttribute('src')==='/local/door.jpg', c.sr.querySelector('ha-card').className);
+ c.el.remove();
+}
+// appliance-starlink-card (#917)
+await (async()=>{
+ const SL={entity_connected:'binary_sensor.sl_con',entity_obstructed:'binary_sensor.sl_obs',entity_heating:'binary_sensor.sl_heat',entity_sleep:'binary_sensor.sl_sleep',entity_stowed:'switch.sl_stow',entity_restart:'button.sl_restart',entity_ping:'sensor.sl_ping',entity_download_speed:'sensor.sl_dl',entity_upload_speed:'sensor.sl_ul',entity_elevation:'sensor.sl_el',animations:false};
+ const sts=(o={})=>[mk('binary_sensor.sl_con',o.con??'on'),mk('binary_sensor.sl_obs',o.obs??'off'),mk('binary_sensor.sl_heat',o.heat??'off'),mk('binary_sensor.sl_sleep',o.sleep??'off'),mk('switch.sl_stow',o.stow??'off'),mk('button.sl_restart','unknown'),
+  mk('sensor.sl_ping',32,{unit_of_measurement:'ms'}),mk('sensor.sl_dl',o.dl??150000,{unit_of_measurement:o.dlu??'kbit/s'}),mk('sensor.sl_ul',2500000,{unit_of_measurement:'B/s'}),mk('sensor.sl_el',64,{unit_of_measurement:'°'})];
+ const badge=(c)=>c.sr.getElementById('slbadge').textContent, hc=(c)=>c.sr.querySelector('ha-card').classList, tv=(c,k)=>c.sr.querySelector(`.tile[data-k="${k}"] .v`).textContent;
+ let c=card('starlink',SL,sts());
+ ok('starlink: connected',badge(c)==='Connectée'&&!hc(c).contains('off')&&!!c.sr.querySelector('.pass1 .beam'),badge(c)+' '+c.sr.querySelector('ha-card').className);
+ ok('starlink: throughput converted to Mbit/s (kbit/s, B/s)',tv(c,'download')==='150Mbit/s'&&tv(c,'upload')==='20Mbit/s',tv(c,'download')+' | '+tv(c,'upload'));
+ ok('starlink: hidden tile without entity',c.sr.querySelector('.tile[data-k="power"]').classList.contains('hide'));
+ c.el.remove(); c=card('starlink',SL,sts({obs:'on'}));
+ ok('starlink: obstructed (tree, red beam)',badge(c)==='Obstruée'&&hc(c).contains('obst'),badge(c));
+ c.el.remove(); c=card('starlink',SL,sts({heat:'on'}));
+ ok('starlink: heating',badge(c)==='En chauffe'&&hc(c).contains('heat'),badge(c));
+ c.el.remove(); c=card('starlink',SL,sts({con:'off'}));
+ ok('starlink: offline',badge(c)==='Hors ligne'&&hc(c).contains('off'),badge(c));
+ c.el.remove(); c=card('starlink',SL,sts({sleep:'on'}));
+ ok('starlink: sleeping',badge(c)==='En veille'&&hc(c).contains('sleep'),badge(c));
+ c.el.remove(); c=card('starlink',SL,sts({stow:'on'}));
+ const bs=c.sr.querySelector('#slctl [data-a="stow"]');
+ ok('starlink: stowed, unstow button',badge(c)==='Rangée'&&bs.textContent.trim()==='Déployer',badge(c)+' '+bs.textContent);
+ bs.click(); let dlg=document.querySelector('dialog[role="alertdialog"]');
+ ok('starlink: unstow asks for confirmation',!!dlg&&!c.h.calls.length,dlg?dlg.textContent:'no dialog');
+ if(dlg) [...dlg.querySelectorAll('button')].pop().click();
+ ok('starlink: unstow -> switch.turn_off',c.h.calls.some(x=>x[0]==='switch'&&x[1]==='turn_off'&&x[2].entity_id==='switch.sl_stow'),JSON.stringify(c.h.calls));
+ c.sr.querySelector('#slctl [data-a="restart"]').click(); dlg=document.querySelector('dialog[role="alertdialog"]');
+ if(dlg) [...dlg.querySelectorAll('button')].pop().click();
+ ok('starlink: restart -> button.press after confirmation',c.h.calls.some(x=>x[0]==='button'&&x[1]==='press'&&x[2].entity_id==='button.sl_restart'),JSON.stringify(c.h.calls));
+ c.el.remove(); c=card('starlink',{...SL,entity_stowed:undefined,entity_restart:undefined},sts());
+ ok('starlink: no buttons without stow / restart entities',c.sr.getElementById('slctl').classList.contains('hide'));
+ c.el.remove();
+ for(const m of ['standard','mini','actuated']){c=card('starlink',{...SL,model:m,style:'photo'},sts()); ok(`starlink: photo ${m}`,!!c.sr.querySelector('#sldev image'),m); c.el.remove();}
+ { // stub sur une intégration en allemand (#917)
+  const G=['binary_sensor.starlink_konnektivitat','binary_sensor.starlink_beeintrachtigt','binary_sensor.starlink_heizung','binary_sensor.starlink_ruhezustand','switch.starlink_verstaut','switch.starlink_zeitplan_fur_ruhezustand','button.starlink_neu_starten','sensor.starlink_ping','sensor.starlink_ping_drop_rate','sensor.starlink_signalqualitat','sensor.starlink_leistung','sensor.starlink_energie','sensor.starlink_letzter_neustart','sensor.starlink_azimut','sensor.starlink_meereshohe'].map((i)=>mk(i,'0'));
+  G.push(mk('sensor.starlink_downlink_durchsatz',0,{unit_of_measurement:'Mbit/s'}),mk('sensor.starlink_uplink_durchsatz',0,{unit_of_measurement:'Mbit/s'}),mk('sensor.starlink_download',1278.8,{unit_of_measurement:'GB'}),mk('sensor.starlink_upload',65.2,{unit_of_measurement:'GB'}));
+  const S=customElements.get('appliance-starlink-card').getStubConfig(hassOf(G)), want={entity_connected:'binary_sensor.starlink_konnektivitat',entity_obstructed:'binary_sensor.starlink_beeintrachtigt',entity_heating:'binary_sensor.starlink_heizung',entity_sleep:'binary_sensor.starlink_ruhezustand',entity_stowed:'switch.starlink_verstaut',entity_restart:'button.starlink_neu_starten',entity_ping:'sensor.starlink_ping',entity_ping_drop:'sensor.starlink_ping_drop_rate',entity_signal:'sensor.starlink_signalqualitat',entity_power:'sensor.starlink_leistung',entity_energy:'sensor.starlink_energie',entity_last_boot:'sensor.starlink_letzter_neustart',entity_azimuth:'sensor.starlink_azimut',entity_elevation:'sensor.starlink_meereshohe',entity_download_speed:'sensor.starlink_downlink_durchsatz',entity_upload_speed:'sensor.starlink_uplink_durchsatz',entity_downloaded:'sensor.starlink_download',entity_uploaded:'sensor.starlink_upload'};
+  const bad=Object.keys(want).filter((k)=>S[k]!==want[k]); ok('starlink: stub finds German entity names',!bad.length,bad.map((k)=>k+'='+S[k]).join(' '));
+ }
+ c=card('starlink',{...SL,model:'round',style:'photo'},sts()); ok('starlink: round has no photo, drawing instead',!c.sr.querySelector('#sldev image')&&!!c.sr.querySelector('#sldev ellipse.face')); c.el.remove();
+ c=card('starlink',{},[]); ok('starlink: no entity -> no data',badge(c)==='Aucune donnée'&&hc(c).contains('none'),badge(c)); c.el.remove();
+ const C=customElements.get('appliance-starlink-card'), stub=C.getStubConfig(hassOf([mk('binary_sensor.starlink_obstructed','off'),mk('sensor.starlink_ping',30),mk('sensor.starlink_ping_drop_rate',0),mk('sensor.starlink_downlink_throughput',1),mk('sensor.starlink_download',1),mk('switch.starlink_stowed','off'),mk('button.starlink_restart','unknown')]));
+ ok('starlink: stub config finds the integration entities',stub.entity_ping==='sensor.starlink_ping'&&stub.entity_ping_drop==='sensor.starlink_ping_drop_rate'&&stub.entity_download_speed==='sensor.starlink_downlink_throughput'&&stub.entity_downloaded==='sensor.starlink_download'&&stub.entity_stowed==='switch.starlink_stowed'&&stub.entity_restart==='button.starlink_restart',JSON.stringify(stub));
+})();
+// extra_tiles sur toutes les cartes autonomes à grille de tuiles (ajoutées après le rendu, en microtâche)
+const XT=['barrier','solarbank','air-quality','air-water-heat-pump','alarm-keypad','barometer','camera','cat-flap','chicken-coop','co2-monitor','diesel-heater','oil-furnace','hydro-fireplace','foot-massager','door-sensor','electric-meter','energy-monitor','fan-heater','heated-blanket','simple-switch','gas-boiler','gas-meter','heat-meter','htpc','hue-sync-box','humidifier','inflatable-spa','irrigation','jacuzzi','leak-detector','led-strip','litter-box','mailbox','motion-sensor','nas','oven-hob','pet-feeder','pet-fountain','plant-monitor','poe-switch','pool-robot','portable-ac','rain-gauge','reef-aquarium','sauna','scale','smart-lock','smoke-detector','solar-house','soundbar','thermo-heater','trv','tv-box','underfloor-heating','water-filter','water-heat-pump','water-meter','water-softener','water-valve','weather','zigbee-coordinator','light-bulb','roller-shutter','starlink'];
+const xtCards=[];
+for(const k of XT){const tag=`appliance-${k}-card`, C=customElements.get(tag); if(!C){ok(`extra_tiles ${k}: card registered`,false);continue;}
+ const sts=[mk('sensor.xt',42,{unit_of_measurement:'%',friendly_name:'Extra'}),mk('sensor.e',1,{}),mk('switch.e','on'),mk('light.e','on'),mk('cover.e','open',{current_position:100}),mk('weather.e','sunny',{temperature:20}),mk('climate.e','heat',{current_temperature:20,temperature:21})];
+ const h=hassOf(sts,'en'); let stub={}; try{stub=(C.getStubConfig&&C.getStubConfig(h))||{}}catch(e){}
+ const el=document.createElement(tag); const cfg={entity:'sensor.e',entity_temperature:'sensor.e',entity_power:'sensor.e',entity_co2:'sensor.e',power:'sensor.e',entity_total_power:'sensor.e',extra_tiles:[{entity:'sensor.xt',name:'XT'}]}; for(const [kk,vv] of Object.entries(stub)) if(vv!==''&&vv!=null&&!(kk in cfg)) cfg[kk]=vv;
+ try{el.setConfig(cfg);document.getElementById('g').appendChild(el);el.hass=h;xtCards.push([k,el]);}catch(e){ok(`extra_tiles ${k}: setConfig`,false,e.message);}}
+await Promise.resolve(); await Promise.resolve(); await new Promise(r=>setTimeout(r,50));
+for(const [k,el] of xtCards){const x=el.shadowRoot&&el.shadowRoot.querySelector('.tiles .tile.extra'); ok(`extra_tiles ${k}: extra tile shown`,!!x&&/XT/.test(x.textContent)&&/42/.test(x.textContent),x?x.textContent:'none');}
+// nouveau rendu une fois la tuile extra en place (changement d'état) : la boucle de rendu des tuiles ne doit pas tomber sur la tuile extra
+for(const [k,el] of xtCards){let err='';const h2=hassOf([mk('sensor.xt',43,{unit_of_measurement:'%',friendly_name:'Extra'}),mk('sensor.e',2,{}),mk('switch.e','off'),mk('light.e','off'),mk('cover.e','closed',{current_position:0}),mk('weather.e','rainy',{temperature:18}),mk('climate.e','off',{current_temperature:19,temperature:21})],'en');
+ try{el.hass=h2;}catch(e){err=e.message;} ok(`extra_tiles ${k}: re-render with the extra tile in place`,!err,err);}
+await Promise.resolve(); await Promise.resolve(); await new Promise(r=>setTimeout(r,50));
+for(const [k,el] of xtCards){const x=el.shadowRoot&&el.shadowRoot.querySelector('.tiles .tile.extra'); ok(`extra_tiles ${k}: extra tile still shown after a re-render`,!!x&&/XT/.test(x.textContent)&&/43/.test(x.textContent),x?x.textContent:'none'); el.remove();}
 window.RESULTS=R;
 const fails=R.filter(r=>!r.pass).length;
 document.getElementById('sum').innerHTML=`<b class="${fails?'f':'p'}">${R.length-fails} / ${R.length} tests réussis</b> — fichier testé : <code>dist/ha-appliance-electromenager-cards.js</code>`;
-document.getElementById('res').innerHTML=R.map(r=>`<tr><td class="${r.pass?'p':'f'}">${r.pass?'✔':'✘'}</td><td>${r.name}</td><td>${r.info||''}</td></tr>`).join('');
+// noms et détails échappés : un nom contenant du HTML (ex. « <style> ») ne doit pas casser le tableau, sinon les échecs suivants ne sont plus comptés
+const escR=(x)=>String(x??'').replace(/[&<>"]/g,(ch)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+document.getElementById('res').innerHTML=R.map(r=>`<tr><td class="${r.pass?'p':'f'}">${r.pass?'✔':'✘'}</td><td>${escR(r.name)}</td><td>${escR(r.info)}</td></tr>`).join('');
+});
 </script></body></html>

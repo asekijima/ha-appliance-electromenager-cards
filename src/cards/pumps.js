@@ -25,7 +25,7 @@
 ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--pp-ok:var(--appliance-ok-color,#43a047);--pp-warn:#ffa31a;
   --pp-alert:var(--appliance-alert-color,#db4437);--fluid:#3fa9f5;--spd:0;--lvl:.6;--pr:0}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-size:14px;line-height:1.3;font-weight:500;color:var(--primary-text-color);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
 .running .badge{background:color-mix(in srgb,var(--pp-ok) 22%,transparent);color:var(--pp-ok)}
 .warning .badge{background:color-mix(in srgb,var(--pp-warn) 22%,transparent);color:var(--pp-warn)}
@@ -485,6 +485,17 @@ svg{display:block;width:100%;max-width:calc(270px * var(--illus-scale,1));height
       if (/^gal\/min|^gpm/.test(u)) return v * 3.78541;
       return v;
     }
+    // pression convertie en bar (seuils pressure_max / max_pressure), quelle que soit l'unité du capteur
+    _bar(id) {
+      const v = this._num(id); if (isNaN(v)) return NaN;
+      const u = this._unit(id, 'bar').toLowerCase().replace(/\s/g, '');
+      if (u === 'psi') return v * 0.0689476;
+      if (u === 'kpa') return v / 100;
+      if (u === 'mpa') return v * 10;
+      if (u === 'hpa' || u === 'mbar') return v / 1000;
+      if (u === 'pa') return v / 100000;
+      return v;
+    }
     _unit(id, d) { const s = this._st(id); return (s && s.attributes && s.attributes.unit_of_measurement) || d; }
     _fmt(v, d = 0) { return isNaN(v) ? '--' : v.toLocaleString(window.applianceLocale(this._c, this._hass), { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
     _more(id) { if (id) this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: id }, bubbles: true, composed: true })); }
@@ -515,7 +526,7 @@ svg{display:block;width:100%;max-width:calc(270px * var(--illus-scale,1));height
 
     _compute() {
       const c = this._c, s = this._st(c.entity);
-      const pw = this._watts(c.entity_power), flow = this._lpm(c.entity_flow), pres = this._num(c.entity_pressure);
+      const pw = this._watts(c.entity_power), flow = this._lpm(c.entity_flow), pres = this._bar(c.entity_pressure);
       // température dans l'unité d'affichage (°C / °F)
       const tc = window.applianceTemp(this._hass, c), temp = tc.conv(this._num(c.entity_temp), this._st(c.entity_temp)), level = this._num(c.entity_level);
       const tMax = c.temp_max ?? tc.c(KINDS[this.kind].d.temp_max);
@@ -550,7 +561,7 @@ svg{display:block;width:100%;max-width:calc(270px * var(--illus-scale,1));height
       if (!this._built) this._build();
       const c = this._c, r = this._root, card = this._card, K = KINDS[this.kind];
       const { st, pw, flow, pres, temp, tUnit, level, alerts } = this._compute();
-      const flowRaw = this._num(c.entity_flow); // valeur affichée, dans l'unité du capteur
+      const flowRaw = this._num(c.entity_flow), presRaw = this._num(c.entity_pressure); // valeurs affichées, dans l'unité du capteur
       const clamp = (x) => Math.max(0, Math.min(1, x));
       const on = st === 'running' || st === 'warning';
       // vitesse d'animation : débit sinon puissance, au moins 0,25 pour que ça reste lisible
@@ -604,14 +615,14 @@ svg{display:block;width:100%;max-width:calc(270px * var(--illus-scale,1));height
 
       const energy = this._num(c.entity_energy), run = this._num(c.entity_runtime), starts = this._num(c.entity_starts);
       let cost = this._num(c.entity_cost), costU = this._unit(c.entity_cost, c.currency || '€');
-      if (isNaN(cost) && c.price_per_kwh && !isNaN(energy)) { cost = energy * Number(c.price_per_kwh); costU = c.currency || '€'; }
+      if (isNaN(cost) && c.price_per_kwh && !isNaN(energy) && Number.isFinite(window.appliancePrice(this._hass, c.price_per_kwh, this, c.entity_energy))) { cost = energy * window.appliancePrice(this._hass, c.price_per_kwh, this, c.entity_energy); costU = c.currency || '€'; }
       // citerne : volume restant (capteur, sinon niveau × tank_capacity en litres) et appoint d'eau de ville
       const volRaw = this._num(c.entity_tank_volume), cap = Number(c.tank_capacity);
       const vol = !isNaN(volRaw) ? volRaw : !isNaN(level) && cap > 0 ? level / 100 * cap : NaN;
       const ms = this._st(c.entity_mains), mainsOn = !!ms && /^(on|open|opening|true|1)$/.test(String(ms.state).toLowerCase());
       const V = {
         flow: [c.entity_flow, this._fmt(flowRaw, 1), this._unit(c.entity_flow, 'L/min')],
-        pressure: [c.entity_pressure, this._fmt(pres, 1), this._unit(c.entity_pressure, 'bar')],
+        pressure: [c.entity_pressure, this._fmt(presRaw, 1), this._unit(c.entity_pressure, 'bar')],
         power: [c.entity_power, isNaN(pw) ? '--' : (pw >= 1000 ? this._fmt(pw / 1000, 2) : this._fmt(pw, 0)), isNaN(pw) ? '' : (pw >= 1000 ? 'kW' : 'W')],
         temp: [c.entity_temp, this._fmt(temp, 0), tUnit],
         level: [c.entity_level, this._fmt(level, 0), this._unit(c.entity_level, '%')],
@@ -660,6 +671,7 @@ svg{display:block;width:100%;max-width:calc(270px * var(--illus-scale,1));height
         { name: 'illustration_size', selector: { number: { min: 30, max: 300, step: 5, mode: 'slider', unit_of_measurement: '%' } } },
         { name: 'transparent', selector: { boolean: {} } },
         ...window.applianceTileFields(this._hass),
+        { name: 'extra_tiles', selector: { object: {} } },
         ent('entity'), ent('entity_power', 'sensor'), ent('entity_flow', 'sensor'), ent('entity_pressure', 'sensor'),
         ent('entity_temp', ['sensor', 'climate', 'water_heater']), ent('entity_level', 'sensor'), ent('entity_fault', 'binary_sensor'), ent('entity_runtime', 'sensor'),
         ...(KINDS[this.kind].sump ? [ent('entity_float', 'binary_sensor'), ent('entity_starts', 'sensor')] : []),
@@ -667,7 +679,7 @@ svg{display:block;width:100%;max-width:calc(270px * var(--illus-scale,1));height
           ent('entity_mains', ['binary_sensor', 'switch', 'input_boolean', 'valve']), ent('entity_starts', 'sensor'),
           { name: 'tank_capacity', selector: { number: { min: 0, max: 1000000, step: 10, mode: 'box', unit_of_measurement: 'L' } } }] : []),
         ent('entity_energy', 'sensor'), ent('entity_cost', 'sensor'),
-        { name: 'price_per_kwh', selector: { number: { min: 0, step: 0.0001, mode: 'box' } } },
+        { name: 'price_per_kwh', selector: { text: {} } },
         { name: 'fluid_color', selector: { text: {} } },
         { type: 'grid', name: '', schema: [
           num('max_flow', 1, 10000, 1, 'L/min'), num('max_power', 10, 100000, 10, 'W'), num('run_threshold', 0, 5000, 1, 'W'),

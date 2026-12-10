@@ -20,7 +20,7 @@
 ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--pr-ok:var(--appliance-ok-color,#43a047);--pr-cold:var(--appliance-cold-color,#2b9af9);
   --pr-warn:#ffa31a;--pr-alert:var(--appliance-alert-color,#db4437);--wl:.85;--dirt:0;--pr-water:#2fa6d9}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-size:14px;line-height:1.3;font-weight:500;color:var(--primary-text-color);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
 .cleaning .badge{background:color-mix(in srgb,var(--pr-ok) 22%,transparent);color:var(--pr-ok)}
 .returning .badge,.paused .badge{background:color-mix(in srgb,var(--pr-cold) 22%,transparent);color:var(--pr-cold)}
@@ -231,7 +231,12 @@ svg{display:block;width:100%;max-width:calc(280px * var(--illus-scale,1));height
 
     _action(a) {
       const c = this._c, h = this._hass; if (!h || !(c.entity || c.entity_switch)) return;
-      if (a === 'power') { h.callService('homeassistant', 'toggle', { entity_id: this._plug() }); return; }
+      if (a === 'power') {
+        const id = this._plug(), run = () => h.callService('homeassistant', 'toggle', { entity_id: id });
+        // coupure de la prise (marche → arrêt) : confirmation « Annuler / OK », sauf confirm_actions: false
+        if ((this._st(id) || {}).state === 'on' && c.confirm_actions !== false) window.applianceConfirm(this, { action: 'toggle', confirmation: true }, run); else run();
+        return;
+      }
       if (!c.entity) return;
       h.callService('vacuum', { start: 'start', pause: 'pause', dock: 'return_to_base' }[a], { entity_id: c.entity });
     }
@@ -305,13 +310,14 @@ svg{display:block;width:100%;max-width:calc(280px * var(--illus-scale,1));height
         b.querySelector('span').textContent = this._t(a === 'power' ? (plugOn ? 'turn_off' : 'turn_on') : a);
       });
 
-      const mode = this._st(c.entity_mode);
+      const mode = this._st(c.entity_mode), tm = Math.round(time);
       const V = {
         status: [true, this._t(st), ''],
         filter: [c.entity_filter, this._fmt(filter, 0), this._unit(c.entity_filter, '%')],
         water_level: [c.entity_water_level, this._fmt(lvl, 0), this._unit(c.entity_water_level, '%')],
         water_temp: [c.entity_water_temp, this._fmt(temp, 1), tc.unit],
-        time: [c.entity_time, isNaN(time) ? '--' : time >= 60 ? `${Math.floor(time / 60)} h ${String(Math.round(time % 60)).padStart(2, '0')}` : this._fmt(time, 0), isNaN(time) || time >= 60 ? '' : 'min'],
+        // minutes arrondies d'abord, puis découpées en h / min (évite « 1 h 60 »)
+        time: [c.entity_time, isNaN(time) ? '--' : tm >= 60 ? `${Math.floor(tm / 60)} h ${String(tm % 60).padStart(2, '0')}` : this._fmt(time, 0), isNaN(time) || tm >= 60 ? '' : 'min'],
         battery: [c.entity_battery || isFinite(Number(attr.battery_level)), this._fmt(batt, 0), '%'],
         mode: [c.entity_mode, mode ? String(mode.state) : '--', ''],
         power: [c.entity_power, isNaN(pw) ? '--' : this._fmt(pw, 0), 'W'],
@@ -354,6 +360,7 @@ svg{display:block;width:100%;max-width:calc(280px * var(--illus-scale,1));height
         { name: 'illustration_size', selector: { number: { min: 30, max: 300, step: 5, mode: 'slider', unit_of_measurement: '%' } } },
         { name: 'transparent', selector: { boolean: {} } },
         ...window.applianceTileFields(this._hass),
+        { name: 'extra_tiles', selector: { object: {} } },
         ent('entity'), ent('entity_switch'), ent('entity_status', 'sensor'), ent('entity_filter', 'sensor'), ent('entity_water_level', 'sensor'),
         ent('entity_water_temp', 'sensor'), ent('entity_time', 'sensor'), ent('entity_battery', 'sensor'), ent('entity_mode'),
         ent('entity_power', 'sensor'), ent('entity_energy', 'sensor'),

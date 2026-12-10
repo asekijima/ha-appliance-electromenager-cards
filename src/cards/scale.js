@@ -19,7 +19,7 @@
 :host{display:block;height:100%}ha-card{height:100%;box-sizing:border-box;display:block;padding:10px 12px 12px;overflow:hidden;
   --sc-acc:#00c2d1;--sc-ok:var(--appliance-ok-color,#43a047);--needle:-90deg}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-size:14px;line-height:1.3;font-weight:500;color:var(--primary-text-color);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
 .recent .badge{background:color-mix(in srgb,var(--sc-acc) 22%,transparent);color:var(--sc-acc)}
 .goal{display:none;margin-top:2px;font-size:11px;font-weight:600;text-align:center;color:var(--sc-ok)}
@@ -194,8 +194,19 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
       if (this._hass) this._render();
     }
     set hass(h) { const ch = this._c && window.applianceChanged(this, h, this._c); this._hass = h; if (ch) this._render(); }
-    disconnectedCallback() { cancelAnimationFrame(this._raf); clearInterval(this._cyc); clearTimeout(this._wt); }
-    connectedCallback() { if (this._built && this._hass) this._render(); }
+    // retrait de la page : on arrête les minuteries et on remet l'état de pesée à zéro (sinon _weighing reste vrai et l'écran se fige)
+    disconnectedCallback() {
+      cancelAnimationFrame(this._raf); clearInterval(this._cyc); clearTimeout(this._wt);
+      this._raf = 0; this._cyc = 0; this._wt = 0; this._weighing = false; this._cycOn = false;
+      if (this._card) this._card.classList.remove('weigh', 'blink');
+    }
+    connectedCallback() {
+      if (!this._built || !this._hass) return;
+      this._render();
+      // retour sur la page : réaffiche le poids (fixe ou alterné), une pesée interrompue n'ayant pas fini son animation
+      const s = this._st(this._c.entity_weight);
+      if (!this._weighing && s && !/^(unavailable|unknown)$/.test(String(s.state))) this._startCycle();
+    }
     getCardSize() { return 5; }
     getGridOptions() { return { columns: 12, min_columns: 3, rows: 'auto', min_rows: 1 }; }
 
@@ -423,6 +434,7 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         { name: 'illustration_size', selector: { number: { min: 30, max: 300, step: 5, mode: 'slider', unit_of_measurement: '%' } } },
         { name: 'transparent', selector: { boolean: {} } },
         ...window.applianceTileFields(this._hass),
+        { name: 'extra_tiles', selector: { object: {} } },
         ent('entity_weight'), ent('entity_fat_ratio'), ent('entity_fat_mass'), ent('entity_muscle_mass'), ent('entity_bone_mass'), ent('entity_hydration'),
         ent('entity_visceral_fat'), ent('entity_heart_pulse'), ent('entity_weight_goal'), ent('entity_battery'), ent('entity_bmi'),
         { type: 'grid', name: '', schema: [num('height', 50, 250, 1, undefined, 'cm'), num('recent_minutes', 1, 120, 1, 5, 'min'), num('trend_days', 7, 365, 1, 30)] },

@@ -3,6 +3,7 @@
 .spk { --sp-wave: #2bb6f9; --sp-led: #1aa7ff; }
 .spk-nest { --sp-wave: #8ab4f8; }
 .spk-sonos { --sp-wave: #e8e8e8; }
+.spk-symfonisk { --sp-wave: #f1e6cf; --sp-led: #ffcf70; }
 .spk-devialet { --sp-wave: #e6dcc8; }
 .spk-apple { --sp-wave: #c58af9; }
 /* photo : grisée éteinte / en veille, atténuée en pause */
@@ -51,6 +52,12 @@
 .k-smart_speaker .modes { grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)); }
 .sp-btn ha-icon { --mdc-icon-size: 18px; }
 .sp-btn:disabled { opacity: .4; cursor: default; }
+/* retour tactile : léger écrasement à l'appui + impulsion (la vibration passe par l'événement « haptic » de HA) */
+.sp-btn { transition: transform .12s ease, background .2s, color .2s; -webkit-tap-highlight-color: transparent; }
+.sp-btn:active:not(:disabled) { transform: scale(.88); }
+.sp-btn.pulse { animation: sp-pulse .45s ease-out; }
+@keyframes sp-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.45); } 100% { box-shadow: 0 0 0 10px rgba(255,255,255,0); } }
+@media (prefers-reduced-motion: reduce) { .sp-btn, .sp-btn.pulse { animation: none; transition: none; } .sp-btn:active:not(:disabled) { transform: none; } }
 /* HomePod : halo Siri qui tourne et respire en lecture, discret en pause */
 .sp-siri { opacity: 0; mix-blend-mode: screen; filter: blur(1.5px); transform-box: fill-box; transform-origin: 50% 50%; }
 .k-smart_speaker.st-playing .sp-siri { animation: sp-siri 3s ease-in-out infinite; }
@@ -76,3 +83,7 @@
 @keyframes sb-up { 0% { opacity: 0; transform: translateY(2px); } 30% { opacity: .85; } 100% { opacity: 0; transform: translateY(-9px); } }
 .k-smart_speaker.st-playing .sb-up.px path { animation-name: sb-upx; }
 @keyframes sb-upx { 0% { opacity: 0; transform: translateY(6px); } 30% { opacity: .85; } 100% { opacity: 0; transform: translateY(-32px); } }
+
+/* lampe SYMFONISK : l'abat-jour suit l'entité light (option light) ; sans entité, toujours allumé */
+.sp-lum { opacity: var(--lum, 1); transition: opacity .5s; }
+.sp-lamp-off { fill: #3b3a40; opacity: calc((1 - var(--lum, 1)) * .88); transition: opacity .5s; pointer-events: none; }

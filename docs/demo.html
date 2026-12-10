@@ -74,8 +74,11 @@ customElements.define('ha-icon', class extends HTMLElement {
   }
 });
 </script>
-<script src="../dist/ha-appliance-electromenager-cards.js"></script>
+<!-- le fichier principal est un module : il charge ses cartes en parallèle puis émet « appliance-cards-ready » ; la page attend cet événement -->
+<script type="module" src="../dist/ha-appliance-electromenager-cards.js"></script>
 <script>
+window.__acWantAll = true;
+window.addEventListener('appliance-cards-ready', () => {
 const W = { unit_of_measurement: 'W', device_class: 'power' };
 const T = { unit_of_measurement: '°C', device_class: 'temperature' };
 const KWH = { unit_of_measurement: 'kWh', device_class: 'energy' };
@@ -778,6 +781,24 @@ const SCEN = [
       set('sensor.whp_energy', 12.4, KWH); set('sensor.whp_heat_energy', 43.1, KWH);
       ctl.append(document.createElement('span'), Object.assign(document.createElement('span'), { textContent: 'COP calculé = thermique / électrique · débit à 0 = l’eau s’arrête · élec. > 150 W : pompes de captage, > 800 W : compresseur · ballon tampon : le circulateur alimente les émetteurs même compresseur arrêté', style: 'color:var(--secondary-text-color);font-size:12px' }), document.createElement('span'));
     } },
+  { kind: 'air-water-heat-pump', title: 'PAC air/eau 2 zones', lang: true,
+    cfg: { entity_power: 'sensor.awhp_power', entity_heat_power: 'sensor.awhp_heat', entity_frequency: 'sensor.awhp_freq', entity_demand: 'sensor.awhp_demand',
+      entity_flow_temp: 'sensor.awhp_flow', entity_return_temp: 'sensor.awhp_return', entity_dhw_temp: 'sensor.awhp_dhw', entity_outdoor_temp: 'sensor.awhp_outdoor',
+      entity_energy: 'sensor.awhp_energy', entity_heat_energy: 'sensor.awhp_heat_energy', entity_pump_1: 'switch.awhp_pump_1', entity_pump_2: 'switch.awhp_pump_2',
+      entity_valve: 'switch.awhp_valve', entity_backup: 'switch.awhp_backup', entity_immersion: 'switch.awhp_immersion' },
+    build(ctl) {
+      range(ctl, 'Fréquence compresseur', 'sensor.awhp_freq', 0, 90, 1, 36, 'Hz', { unit_of_measurement: 'Hz' });
+      range(ctl, 'Demande', 'sensor.awhp_demand', 0, 100, 1, 100, '%', { unit_of_measurement: '%' });
+      range(ctl, 'Puissance élec.', 'sensor.awhp_power', 0, 4000, 50, 1400, 'W', W);
+      range(ctl, 'Puissance thermique', 'sensor.awhp_heat', 0, 12, 0.1, 6, 'kW', { unit_of_measurement: 'kW', device_class: 'power' });
+      range(ctl, 'Départ', 'sensor.awhp_flow', 15, 60, 0.5, 32.5, '°C', T);
+      range(ctl, 'Retour', 'sensor.awhp_return', 15, 60, 0.5, 29, '°C', T);
+      range(ctl, 'Ballon ECS', 'sensor.awhp_dhw', 15, 65, 0.5, 48, '°C', T);
+      range(ctl, 'Extérieur', 'sensor.awhp_outdoor', -15, 35, 0.5, 9, '°C', T);
+      checks(ctl, [['Circulateur zone 1', 'switch.awhp_pump_1', true], ['Circulateur zone 2', 'switch.awhp_pump_2', true], ['Vanne 3 voies (eau chaude)', 'switch.awhp_valve', false],
+        ['Appoint', 'switch.awhp_backup', false], ['Résistance d’immersion', 'switch.awhp_immersion', false]]);
+      set('sensor.awhp_energy', 17.8, KWH); set('sensor.awhp_heat_energy', 85.5, KWH);
+    } },
   { kind: 'diesel-heater', title: 'Chauffage diesel', lang: true,
     cfg: { entity_status: 'sensor.diesel_status', entity_power: 'sensor.diesel_power', entity_fuel_level: 'sensor.diesel_fuel', entity_fuel_used: 'sensor.diesel_used', entity_temp: 'sensor.diesel_room', entity_flue_temp: 'sensor.diesel_flue', entity_energy: 'sensor.diesel_energy', price_per_liter: 1.6 },
     build(ctl) {
@@ -1082,7 +1103,7 @@ const SCEN = [
       ['1', '2', '4'].forEach((n) => set(`sensor.ds423_drive_${n}_status`, 'normal'));
       [34, 36, 37, 35].forEach((t, i) => set(`sensor.ds423_drive_${i + 1}_temperature`, t, T));
     } },
-  ...[['shield_tv_pro', 'NVIDIA Shield TV Pro', 'Netflix', 'Stranger Things', 'S4 · E1'], ['xiaomi_tv_box_s', 'Xiaomi TV Box S', 'YouTube', 'Lo-fi beats', 'Lofi Girl'], ['freebox_pop', 'Freebox Player Pop', 'Freebox TV', 'France 2', 'Journal de 20h']].map(([model, title, app, mt, ma]) => ({
+  ...[['apple_tv_4k', 'Apple TV 4K', 'Netflix', 'Stranger Things', 'S4 · E1'], ['shield_tv_pro', 'NVIDIA Shield TV Pro', 'Netflix', 'Stranger Things', 'S4 · E1'], ['xiaomi_tv_box_s', 'Xiaomi TV Box S', 'YouTube', 'Lo-fi beats', 'Lofi Girl'], ['freebox_pop', 'Freebox Player Pop', 'Freebox TV', 'France 2', 'Journal de 20h']].map(([model, title, app, mt, ma]) => ({
     kind: 'tv-box', title: `Box TV (${title})`, lang: true,
     cfg: { entity: `media_player.${model}`, model, entity_power: `sensor.${model}_power` },
     build(ctl) {
@@ -1189,7 +1210,7 @@ const SCEN = [
       range(ctl, 'Puissance', 'sensor.generic_power', 0, 120, 1, 28, 'W', W);
       set('sensor.generic_energy', 0.6, KWH);
     } },
-  ...[['sonos_play_1', 'Sonos Play:1'], ['sonos_play_3', 'Sonos Play:3'], ['sonos_play_5', 'Sonos Play:5']].map(([model, title]) => ({
+  ...[['symfonisk_frame', 'IKEA SYMFONISK cadre'], ['symfonisk_lamp', 'IKEA SYMFONISK lampe'], ['symfonisk_bookshelf', 'IKEA SYMFONISK étagère'], ['sonos_play_1', 'Sonos Play:1'], ['sonos_play_3', 'Sonos Play:3'], ['sonos_play_5', 'Sonos Play:5']].map(([model, title]) => ({
     kind: 'smart-speaker', title: `Enceinte ${title}`,
     cfg: { name: title, entity: `media_player.demo_${model}`, model, power: `sensor.demo_${model}_power`, energy: `sensor.demo_${model}_energy` },
     build(ctl) {
@@ -1286,12 +1307,70 @@ const SCEN = [
   { kind: 'awning', title: 'Store banne', lang: true,
     cfg: { entity: 'cover.demo_awning', entity_power: 'sensor.demo_awning_power', travel_time: 10 },
     build(ctl) { shutterCtl(ctl, 'cover.demo_awning', 'sensor.demo_awning_power', 10, 60); } },
+  { kind: 'double-awning', title: 'Store double sur pied', lang: true,
+    cfg: { entity: 'cover.demo_double_awning', entity_power: 'sensor.demo_double_awning_power', travel_time: 10 },
+    build(ctl) { shutterCtl(ctl, 'cover.demo_double_awning', 'sensor.demo_double_awning_power', 10, 60); } },
+  { kind: 'hue-sync-box', title: 'Hue Sync Box', lang: true,
+    cfg: { entity_power: 'switch.demo_sync_power', entity_sync: 'switch.demo_sync_lights', entity_dolby: 'switch.demo_sync_dolby', entity_brightness: 'number.demo_sync_brightness',
+      entity_area: 'select.demo_sync_area', entity_intensity: 'select.demo_sync_intensity', entity_mode: 'select.demo_sync_mode', entity_input: 'select.demo_sync_input',
+      entity_hdmi1: 'binary_sensor.demo_sync_hdmi1', entity_hdmi2: 'binary_sensor.demo_sync_hdmi2', entity_hdmi3: 'binary_sensor.demo_sync_hdmi3', entity_hdmi4: 'binary_sensor.demo_sync_hdmi4' },
+    build(ctl) {
+      checks(ctl, [['Alimentation', 'switch.demo_sync_power', true], ['Synchro lumières', 'switch.demo_sync_lights', true], ['Dolby Vision', 'switch.demo_sync_dolby', false],
+        ['HDMI 1', 'binary_sensor.demo_sync_hdmi1', false], ['HDMI 2', 'binary_sensor.demo_sync_hdmi2', true]]);
+      range(ctl, 'Luminosité', 'number.demo_sync_brightness', 0, 100, 1, 50, '%', { min: 0, max: 100 });
+      states['select.demo_sync_area'] = { entity_id: 'select.demo_sync_area', state: 'Salon', attributes: { options: ['Salon', 'Chambre'] }, last_changed: new Date().toISOString() };
+      states['select.demo_sync_intensity'] = { entity_id: 'select.demo_sync_intensity', state: 'Elevé', attributes: { options: ['Subtil', 'Modéré', 'Elevé', 'Intense'] }, last_changed: new Date().toISOString() };
+      states['select.demo_sync_mode'] = { entity_id: 'select.demo_sync_mode', state: 'Vidéo', attributes: { options: ['Vidéo', 'Musique', 'Jeu'] }, last_changed: new Date().toISOString() };
+      states['select.demo_sync_input'] = { entity_id: 'select.demo_sync_input', state: 'Nvidia Shield TV Pro', attributes: { options: ['Nvidia Shield TV Pro', 'Console', 'Lecteur'] }, last_changed: new Date().toISOString() };
+    } },
+  { kind: 'door-sensor', title: "Détecteur d'ouverture", lang: true,
+    cfg: { entity: 'binary_sensor.demo_front_door', entity_battery: 'sensor.demo_front_door_battery' },
+    build(ctl) {
+      checks(ctl, [['Porte ouverte', 'binary_sensor.demo_front_door', false]]);
+      range(ctl, 'Batterie', 'sensor.demo_front_door_battery', 0, 100, 1, 82, '%', { unit_of_measurement: '%', device_class: 'battery' });
+    } },
+  { kind: 'motion-sensor', title: 'Détecteur de mouvement', lang: true,
+    cfg: { entity: 'binary_sensor.demo_motion', entity_battery: 'sensor.demo_motion_battery', entity_illuminance: 'sensor.demo_motion_lux', entity_temperature: 'sensor.demo_motion_temp' },
+    build(ctl) {
+      checks(ctl, [['Mouvement', 'binary_sensor.demo_motion', true]]);
+      range(ctl, 'Batterie', 'sensor.demo_motion_battery', 0, 100, 1, 82, '%', { unit_of_measurement: '%', device_class: 'battery' });
+      range(ctl, 'Luminosité', 'sensor.demo_motion_lux', 0, 1000, 5, 120, 'lx', { unit_of_measurement: 'lx', device_class: 'illuminance' });
+      range(ctl, 'Température', 'sensor.demo_motion_temp', 5, 35, 0.5, 21.5, '°C', { unit_of_measurement: '°C', device_class: 'temperature' });
+    } },
+  { kind: 'air-quality', title: "Qualité de l'air", lang: true,
+    cfg: { name: 'Salon', entity_co2: 'sensor.demo_aq_co2', entity_pm25: 'sensor.demo_aq_pm25', entity_pm10: 'sensor.demo_aq_pm10', entity_voc: 'sensor.demo_aq_voc', entity_humidity: 'sensor.demo_aq_hum', entity_temperature: 'sensor.demo_aq_temp' },
+    build(ctl) {
+      range(ctl, 'CO₂', 'sensor.demo_aq_co2', 350, 2500, 10, 620, 'ppm', { unit_of_measurement: 'ppm', device_class: 'carbon_dioxide' });
+      range(ctl, 'PM2.5', 'sensor.demo_aq_pm25', 0, 120, 1, 8, 'µg/m³', { unit_of_measurement: 'µg/m³', device_class: 'pm25' });
+      range(ctl, 'PM10', 'sensor.demo_aq_pm10', 0, 200, 1, 14, 'µg/m³', { unit_of_measurement: 'µg/m³', device_class: 'pm10' });
+      range(ctl, 'COV', 'sensor.demo_aq_voc', 0, 3000, 10, 150, 'ppb', { unit_of_measurement: 'ppb', device_class: 'volatile_organic_compounds_parts' });
+      range(ctl, 'Humidité', 'sensor.demo_aq_hum', 10, 90, 1, 48, '%', { unit_of_measurement: '%', device_class: 'humidity' });
+      range(ctl, 'Température', 'sensor.demo_aq_temp', 10, 35, 0.5, 21.5, '°C', { unit_of_measurement: '°C', device_class: 'temperature' });
+    } },
   { kind: 'smart-lock', title: 'Serrure connectée (Nuki)', lang: true,
     cfg: { model: 'nuki_pro_5', entity: 'lock.demo_front_door', entity_battery: 'sensor.demo_lock_battery', entity_door: 'binary_sensor.demo_lock_door' },
     build(ctl) {
       select(ctl, 'Serrure', 'lock.demo_front_door', [['locked', 'Verrouillée / Locked'], ['unlocked', 'Déverrouillée / Unlocked'], ['open', 'Ouverte / Open'], ['locking', 'Verrouillage / Locking'], ['unlocking', 'Déverrouillage / Unlocking'], ['jammed', 'Bloquée / Jammed']], 'locked');
       range(ctl, 'Batterie', 'sensor.demo_lock_battery', 0, 100, 1, 82, '%', { unit_of_measurement: '%', device_class: 'battery' });
       checks(ctl, [['Porte ouverte', 'binary_sensor.demo_lock_door', false]]);
+    } },
+  { kind: 'soundbar', title: 'Barre de son + caisson (Bose)', lang: true,
+    cfg: { name: 'Salon', entity: 'media_player.demo_soundbar', entity_subwoofer: 'switch.demo_subwoofer', entity_subwoofer_gain: 'number.demo_sub_gain', entity_bass: 'number.demo_bass', entity_treble: 'number.demo_treble' },
+    build(ctl) {
+      select(ctl, 'Barre', 'media_player.demo_soundbar', [['playing', 'Lecture / Playing'], ['paused', 'Pause'], ['idle', 'Allumée / On'], ['off', 'Éteinte / Off'], ['unavailable', 'Indisponible']], 'playing');
+      states['media_player.demo_soundbar'].attributes = { supported_features: 4 | 8 | 128 | 256 | 1024 | 2048, volume_level: 0.35, is_volume_muted: false, source: 'TV', source_list: ['TV', 'Bluetooth', 'HDMI'] };
+      // volume et muet : attributs du media_player (range() / checks() modifieraient son état)
+      const mp = 'media_player.demo_soundbar', vl = document.createElement('label'), vi = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 100, step: 1, value: 35 }), vo = document.createElement('output');
+      vl.textContent = 'Volume'; vo.textContent = '35 %';
+      vi.oninput = () => { states[mp].attributes = { ...states[mp].attributes, volume_level: vi.value / 100 }; vo.textContent = `${vi.value} %`; refresh(); };
+      ctl.append(vl, vi, vo);
+      select(ctl, 'Caisson', 'switch.demo_subwoofer', [['on', 'Marche / On'], ['off', 'Arrêt / Off'], ['unavailable', 'Non relié / Not linked']], 'on');
+      range(ctl, 'Niveau caisson', 'number.demo_sub_gain', -100, 100, 1, 20, '', { unit_of_measurement: '' });
+      range(ctl, 'Graves', 'number.demo_bass', -100, 100, 1, 10, '', { unit_of_measurement: '' });
+      range(ctl, 'Aigus', 'number.demo_treble', -100, 100, 1, 0, '', { unit_of_measurement: '' });
+      const mw = document.createElement('div'); mw.className = 'chk'; const ml = document.createElement('label'), mc = Object.assign(document.createElement('input'), { type: 'checkbox' });
+      mc.onchange = () => { states[mp].attributes = { ...states[mp].attributes, is_volume_muted: mc.checked }; refresh(); };
+      ml.append(mc, 'Muet / Mute'); mw.append(ml); ctl.append(document.createElement('span'), mw);
     } },
   { kind: 'thermo-heater', title: 'Chauffe-eau thermodynamique', lang: true,
     cfg: { name: 'Boiler', entity: 'water_heater.demo_boiler', entity_power: 'sensor.demo_boiler_power', entity_energy: 'sensor.demo_boiler_energy', entity_reserve: 'sensor.demo_boiler_reserve' },
@@ -1336,6 +1415,17 @@ const SCEN = [
       range(ctl, 'CPU', 'sensor.demo_nvr_cpu', 0, 100, 1, 23, '%', { unit_of_measurement: '%' });
       range(ctl, 'Puissance', 'sensor.demo_nvr_power', 0, 60, 0.5, 18, 'W', W);
       set('sensor.demo_nvr_energy', 12.4, KWH); set('sensor.demo_nvr_uptime', new Date(Date.now() - 12.5 * 864e5).toISOString());
+    } },
+  { kind: 'wall-tablet', title: 'Tablette murale (couloir)', lang: true,
+    cfg: { name: 'Tablette couloir', entity_screen: 'binary_sensor.demo_tablet_screen', entity_wallpaper: 'switch.demo_tablet_wallpaper', entity_reload: 'button.demo_tablet_reload', entity_reboot: 'button.demo_tablet_reboot',
+      entity_brightness: 'sensor.demo_tablet_brightness', entity_battery: 'sensor.demo_tablet_battery', entity_cpu: 'sensor.demo_tablet_cpu', entity_power: 'sensor.demo_tablet_power' },
+    build(ctl) {
+      checks(ctl, [['Écran allumé', 'binary_sensor.demo_tablet_screen', true], ['Fond d\'écran (diaporama)', 'switch.demo_tablet_wallpaper', false]]);
+      set('button.demo_tablet_reload', 'unknown'); set('button.demo_tablet_reboot', 'unknown');
+      range(ctl, 'Luminosité', 'sensor.demo_tablet_brightness', 0, 100, 1, 70, '%', { unit_of_measurement: '%' });
+      range(ctl, 'Batterie', 'sensor.demo_tablet_battery', 0, 100, 1, 82, '%', { unit_of_measurement: '%' });
+      range(ctl, 'CPU', 'sensor.demo_tablet_cpu', 0, 100, 1, 23, '%', { unit_of_measurement: '%' });
+      range(ctl, 'Puissance', 'sensor.demo_tablet_power', 0, 60, 0.5, 18, 'W', W);
     } },
   { kind: 'poe-switch', title: 'Switch PoE (GPS208)', lang: true,
     cfg: { name: 'Switch caméras', model: 'gps208', prefix: 'demo_gps208' },
@@ -1443,6 +1533,7 @@ seg('anim', (v) => { animations = v === '1'; buildAll(); });
 buildAll();
 const ver = window.customCards ? `${window.customCards.length} cartes chargées` : 'erreur de chargement';
 document.getElementById('ver').textContent += ` · ${ver}`;
+});
 </script>
 </body>
 </html>

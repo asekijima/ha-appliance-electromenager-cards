@@ -1,6 +1,6 @@
 /* Cartes « Volets » — volet roulant, store vénitien, volets battants, rideaux coulissants, pergola bioclimatique
  * custom:appliance-roller-shutter-card, appliance-venetian-blind-card, appliance-swing-shutter-card,
- * appliance-sliding-curtain-card, appliance-pergola-card.
+ * appliance-sliding-curtain-card, appliance-pergola-card, appliance-window-card (fenêtre à deux vantaux motorisée ou à capteur).
  * Une entité cover donne l'état (open, closed, opening, closing) ; current_position (0 fermé → 100 ouvert)
  * et current_tilt_position (store vénitien) pilotent le dessin par des variables CSS (--p, --t) dont
  * les transformations sont animées. La vue extérieure passe en nuit quand sun.sun est sous l'horizon.
@@ -21,7 +21,7 @@
 ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--appliance-heat-color,#ff8a3d);--sh-ok:var(--appliance-ok-color,#43a047);
   --sh-cold:var(--appliance-cold-color,#2b9af9);--sc:#d5dbe1;--p:0;--t:100;--sh-d:1.2s}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-size:14px;line-height:1.3;font-weight:500;color:var(--primary-text-color);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
 .open .badge{background:color-mix(in srgb,var(--sh-ok) 22%,transparent);color:var(--sh-ok)}
 .partial .badge{background:color-mix(in srgb,var(--sh-cold) 22%,transparent);color:var(--sh-cold)}
@@ -137,7 +137,11 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
 @keyframes awgust{from{transform:translateX(-6px);opacity:.3}to{transform:translateX(10px);opacity:1}}
 .tile.warn{background:color-mix(in srgb,var(--sh-move) 30%,var(--secondary-background-color))}
 .windy .badge{background:color-mix(in srgb,var(--sh-move) 28%,transparent);color:var(--sh-move)}
-.noanim .aw-flap,.noanim .aw-wind path{animation:none}
+.aw-flap2{transform-box:view-box;transform-origin:50% 22%}
+.windy .aw-flap2{animation:awflap2 .6s ease-in-out infinite alternate}
+@keyframes awflap2{from{transform:skewX(-.7deg) translateY(-1px)}to{transform:skewX(.7deg) translateY(1.5px)}}
+.isnight .ph-dyn{filter:none}.rain .ph-dyn{filter:brightness(.88) saturate(.85)}
+.noanim .aw-flap,.noanim .aw-flap2,.noanim .aw-wind path{animation:none}
 .noanim .pg-water path,.noanim .windy .aw-flap,.noanim .pg-ray,.noanim .pg-candle circle,.noanim .pg-drops line,.noanim .pg-drain circle{animation:none}
 `;
 
@@ -169,16 +173,26 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
 
   const X0 = 34, X1 = 166, Y0 = 36, Y1 = 146, W = X1 - X0, H = Y1 - Y0;
   const SVGS = {
-    // Two fabric panels gather sideways from the centre, never roll vertically.
-    sliding_curtain: () => {
+    // Deux pans de tissu qui se replient vers les bords (panels: 2, défaut), ou un seul pan qui s'empile
+    // à gauche ou à droite (panels: 1 + side), sans jamais s'enrouler verticalement.
+    sliding_curtain: (c = {}) => {
+      const waves = (d) => `t${d} 0`.repeat(12);
       const panel = '<path d="M22 31q6 3 12 0t12 0t12 0t12 0t12 0t12 0h6v117q-6 3-12 0t-12 0t-12 0t-12 0t-12 0t-12 0h-6Z" fill="url(#shcurtainfabric)"/>';
+      // pan unique : 13 ondulations de 12 couvrent toute la largeur du rail (x 22 → 178)
+      const single = `<path d="M22 31q6 3 12 0${waves(12)}v117q-6 3-12 0${waves(-12)}Z" fill="url(#shcurtainfabric)"/>`;
+      const one = Number(c.panels) === 1;
+      const curtains = one
+        ? (c.side === 'right'
+          ? `<g transform="translate(200 0) scale(-1 1)"><g class="curtain-right curtain-panel mv">${single}</g></g>`
+          : `<g class="curtain-left curtain-panel mv">${single}</g>`)
+        : `<g class="curtain-left curtain-panel mv">${panel}</g>
+        <g transform="translate(200 0) scale(-1 1)"><g class="curtain-right curtain-panel mv">${panel}</g></g>`;
       return `<rect x="28" y="36" width="144" height="110" rx="2" fill="#8a96a2"/>
         <g class="day"><rect x="32" y="40" width="136" height="102" fill="url(#shskyd)"/><circle cx="142" cy="59" r="7" fill="#ffe27a"/></g>
         <g class="night"><rect x="32" y="40" width="136" height="102" fill="url(#shskyn)"/><path d="M140 53a7 7 0 1 0 8 9 8 8 0 0 1-8-9" fill="#d9e4e8"/></g>
-        <path d="M100 40v102M32 142h136" stroke="#7c8c9d" stroke-width="3"/>
+        <path d="${one ? '' : 'M100 40v102'}M32 142h136" stroke="#7c8c9d" stroke-width="3"/>
         <rect x="24" y="145" width="152" height="4" rx="1" fill="#a7b1b9"/>
-        <g class="curtain-left curtain-panel mv">${panel}</g>
-        <g transform="translate(200 0) scale(-1 1)"><g class="curtain-right curtain-panel mv">${panel}</g></g>
+        ${curtains}
         <rect x="18" y="25" width="164" height="4" rx="1.5" fill="url(#shalu)"/>
         <path d="M20 29v3m160-3v3" stroke="#7c8791" stroke-width="2"/>`;
     },
@@ -423,6 +437,61 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
       <circle class="led" cx="${BR[0] + 10}" cy="32" r="1.9"/>${ARROW(BR[0] + 6, 58)}`;
   };
 
+  /* ---- store double sur pied, d'après une photo : la photo (étiquettes retirées) sert de fond ; la toile (deux pans), les barres de charge et les bras
+     sont redessinés image par image selon le déploiement (0-100) : la toile est découpée jusqu'à la barre, qui glisse avec ses bras articulés ---- */
+  const PH = /*@asset double-awning-photo*/{};
+  const phDyn = (p) => {
+  const e = Math.max(0, Math.min(1, p / 100)), G = PH.G, f = (n) => n.toFixed(1);
+  const lerp2 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  const pts = (a) => a.map((q) => `${f(q[0])},${f(q[1])}`).join(' ');
+  const H0 = { L: G.L.H0, R: G.R.H0 }, H1 = { L: G.L.H1, R: G.R.H1 }, F0 = { L: G.L.F0, R: G.R.F0 }, F1 = { L: G.L.F1, R: G.R.F1 };
+  const side = (k) => {
+    const a0 = lerp2(H0[k], F0[k], e), a1 = lerp2(H1[k], F1[k], e);
+    return { a0, a1, clip: [H0[k], H1[k], a1, a0] };
+  };
+  const S = { L: side('L'), R: side('R') };
+  // barre + retombée : transformation affine qui suit le bord avant
+  const barM = (k) => {
+    const s0 = F0[k], s1 = F1[k], d0 = S[k].a0, d1 = S[k].a1, u = [s1[0] - s0[0], s1[1] - s0[1]], U = [d1[0] - d0[0], d1[1] - d0[1]];
+    // (u, v=(0,1)) -> (U, (0,1)) : x' = U0/u0 * dx + ..., on résout a,c : [U0 = a*u0 + c*0]... avec v=(0,1) fixe
+    const a = U[0] / u[0], b = (U[1] - 0 * 0) / u[0] - 0, c = 0, d = 1;
+    // a*u0 = U0 ; b*u0 + d*u1.. : on impose l'image de (0,1) = (0,1) donc c=0,d=1 ; b = (U1 - u1*d)/u0
+    const bb = (U[1] - u[1]) / u[0];
+    const tx = d0[0] - a * s0[0] - c * s0[1], ty = d0[1] - bb * s0[0] - d * s0[1];
+    return `matrix(${a.toFixed(5)} ${bb.toFixed(5)} ${c} ${d} ${f(tx)} ${f(ty)})`;
+  };
+  // bras articulés : deux segments de longueurs fixes, le genou reste du même côté
+  const barPt = (k, bar, pt) => { // pt (plein déploiement) -> position avec la barre déplacée
+    const s0 = F0[k], s1 = F1[k], u = [s1[0] - s0[0], s1[1] - s0[1]], l2 = u[0] * u[0] + u[1] * u[1];
+    const t = ((pt[0] - s0[0]) * u[0] + (pt[1] - s0[1]) * u[1]) / l2, base = [s0[0] + u[0] * t, s0[1] + u[1] * t], off = [pt[0] - base[0], pt[1] - base[1]];
+    const n = lerp2(S[k].a0, S[k].a1, t);
+    return [n[0] + off[0], n[1] + off[1]];
+  };
+  const arm = (key, k) => {
+    const a = PH.arms[key], A = a.A, E0 = a.E, Fp = barPt(k, null, a.F);
+    // le bras garde sa forme : même figure, réduite et tournée vers la barre ; le genou ressort un peu quand il est replié
+    const w0 = [a.F[0] - A[0], a.F[1] - A[1]], w = [Fp[0] - A[0], Fp[1] - A[1]], d0 = Math.hypot(w0[0], w0[1]), d = Math.hypot(w[0], w[1]) || 1;
+    const s = d / d0, ang = Math.atan2(w[1], w[0]) - Math.atan2(w0[1], w0[0]), c = Math.cos(ang), sn = Math.sin(ang), r = [E0[0] - A[0], E0[1] - A[1]];
+    let E = [A[0] + s * (c * r[0] - sn * r[1]), A[1] + s * (sn * r[0] + c * r[1])];
+    const u = [w[0] / d, w[1] / d], nrm = [-u[1], u[0]], q = (E[0] - A[0]) * nrm[0] + (E[1] - A[1]) * nrm[1], bulge = q * .45 * (1 - e);
+    E = [E[0] + nrm[0] * bulge, E[1] + nrm[1] * bulge];
+    const F = Fp, pl = pts([A, E, F]);
+    return `<polyline points="${pl}" fill="none" stroke="#14161a" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${pl}" fill="none" stroke="#2a2d33" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${pts([[A[0], A[1] - 2.5], [E[0], E[1] - 2.5], [F[0], F[1] - 2.5]])}" fill="none" stroke="#5b626a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".8"/><circle cx="${f(E[0])}" cy="${f(E[1])}" r="9" fill="#14161a"/><circle cx="${f(E[0])}" cy="${f(E[1])}" r="4" fill="#7a8189"/>`;
+  };
+  const cv = (k) => `<g clip-path="url(#ID-phc${k})"><image href="${PH.img.canvas}" x="0" y="0" width="1388" height="1133"/></g>`;
+  const bar = (k) => `<g transform="${barM(k)}"><g clip-path="url(#ID-phb${k})"><image href="${PH.img.bars}" x="0" y="0" width="1388" height="1133"/></g></g>`;
+  const clips = `<clipPath id="ID-phcL"><polygon points="${pts(S.L.clip)}"/></clipPath><clipPath id="ID-phcR"><polygon points="${pts(S.R.clip)}"/></clipPath>`;
+  return `<defs>${clips}</defs><g class="aw-flap2">${cv('L')}${cv('R')}${bar('L')}${bar('R')}${arm('Lt', 'L')}${arm('Lb', 'L')}${arm('Rt', 'R')}${arm('Rb', 'R')}</g>`;
+};
+
+  const DAWNING = () => `<defs><clipPath id="ID-phbL"><polygon points="${PH.barL.map((q) => q.join(',')).join(' ')}"/></clipPath><clipPath id="ID-phbR"><polygon points="${PH.barR.map((q) => q.join(',')).join(' ')}"/></clipPath></defs>
+      <image href="${PH.img.plate}" x="0" y="0" width="1388" height="1133"/><g class="aw-shadow" fill="#000"></g>
+      <g class="aw-dyn ph-dyn"></g>
+      <image href="${PH.img.fg}" x="0" y="0" width="1388" height="1133"/><g class="aw-leds"></g>
+      <rect class="pg-dim" x="0" y="0" width="1388" height="1133" fill="#0a1020"/>
+      <g class="aw-wind" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".0"><path d="M90 190q70 -22 150 0t120 -8"/><path d="M60 260q60 -18 120 0t100 -6"/><path d="M110 330q50 -14 100 0t80 -4"/></g>
+      <circle class="led" cx="1340" cy="130" r="9"/><g transform="scale(4.6)">${ARROW(1296 / 4.6, 190 / 4.6)}</g>`;
+
   /* ---- fenêtre de toit : pan de toit en tuiles, ouvrant à rotation (transform posé par JS), volet roulant extérieur ---- */
   const RW = { X: 58, Y: 40, W: 84, H: 96 };
   // ouvrant pour une ouverture a (0 à 100) : il pivote sur son axe médian, le bas sort vers l'extérieur
@@ -473,6 +542,50 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
       ${ARROW(X + W / 2, Y + H + 20)}`;
   };
 
+  /* ---- fenêtre à deux vantaux : façade enduite, cadre PVC, deux battants qui s'ouvrent vers l'intérieur (redessinés par JS à chaque image), pièce vue par l'ouverture ---- */
+  const WN = { X: 46, Y: 24, W: 108, H: 112 };
+  // point du vantail : side -1 = vantail de gauche (charnière à gauche), 1 = vantail de droite ; u de 0 (charnière) à 1 (bord libre), v de 0 (haut) à 1 (bas)
+  // à l'ouverture le bord libre s'éloigne (largeur × cos) et rapetisse un peu (perspective)
+  const wnSash = (a) => {
+    const { X, Y, W, H } = WN, ang = a / 100 * 72 * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang), hw = W / 2, cy = Y + H / 2;
+    const out = [-1, 1].map((side) => {
+      const hx = side < 0 ? X : X + W, dir = side < 0 ? 1 : -1;
+      const P = (u, v) => `${(hx + dir * u * hw * ca).toFixed(1)},${(cy + (v - .5) * H * (1 - .17 * u * sa)).toFixed(1)}`;
+      const R = (u0, v0, u1, v1) => [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)].join(' ');
+      const shade = (1 - .45 * sa).toFixed(2);
+      return `<g><polygon points="${R(0, 0, 1, 1)}" fill="var(--sc)" stroke="#aeb4bb" stroke-width=".8"/>
+        <polygon points="${R(.09, .06, .91, .94)}" fill="url(#wnrefl)" stroke="#8d949b" stroke-width=".7"/>
+        <polygon class="night" points="${R(.09, .06, .91, .94)}" fill="#1b2a55"/>
+        <polygon points="${[P(.16, .06), P(.38, .06), P(.2, .94), P(.1, .94)].join(' ')}" fill="#fff" opacity=".32"/>
+        <polygon points="${[P(.46, .06), P(.54, .06), P(.36, .94), P(.28, .94)].join(' ')}" fill="#fff" opacity=".2"/>
+        <polygon points="${R(.935, .42, .985, .6)}" fill="#c9ced4" stroke="#7d858d" stroke-width=".7"/>
+        <polygon points="${R(0, 0, 1, 1)}" fill="#000" opacity="${(1 - shade).toFixed(2)}"/></g>`;
+    });
+    return out.join('');
+  };
+  const WINDOW = () => {
+    const { X, Y, W, H } = WN, drops = [...Array(28)].map((_, k) => { const x = (k * 37.3) % 210, y = (k * 23) % 172; return `<line x1="${x.toFixed(1)}" y1="${y}" x2="${(x - 2).toFixed(1)}" y2="${y + 8}"/>`; }).join('');
+    const lines = [...Array(14)].map((_, k) => `<path d="M0 ${(12 + k * 12.4).toFixed(1)}h200" stroke="#d3ccbd" stroke-width=".5" opacity=".7"/>`).join('');
+    return `<defs><linearGradient id="wnrefl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bfe0f6"/><stop offset=".5" stop-color="#eef7fd"/><stop offset="1" stop-color="#8fc2e6"/></linearGradient>
+      <linearGradient id="wnwall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ece6d9"/><stop offset="1" stop-color="#ddd5c4"/></linearGradient></defs>
+      <rect width="200" height="172" fill="url(#wnwall)"/>${lines}
+      <rect x="0" y="162" width="200" height="10" fill="#8d8a80"/><rect x="0" y="162" width="200" height="2" fill="#a6a398"/>
+      <rect class="pg-dim" x="0" y="0" width="200" height="172" fill="#0a1020"/>
+      <rect x="${X - 9}" y="${Y - 9}" width="${W + 18}" height="${H + 16}" rx="2" fill="#dfe3e8" stroke="#b4bac1" stroke-width=".8"/>
+      <rect x="${X - 4}" y="${Y - 4}" width="${W + 8}" height="${H + 8}" fill="#f3f5f7" stroke="#c4c9cf" stroke-width=".7"/>
+      <rect x="${X}" y="${Y}" width="${W}" height="${H}" fill="#2a2f35"/>
+      <rect class="rw-in" x="${X}" y="${Y}" width="${W}" height="${H}" fill="#4a3d33"/><rect class="rw-in rw-in2" x="${X}" y="${Y + H * .62}" width="${W}" height="${H * .38}" fill="#33291f"/>
+      <!-- pièce vue par l'ouverture : tringle à rideau, rideau et suspension allumée -->
+      <rect x="${X}" y="${Y + 4}" width="${W}" height="2" fill="#2a2018"/><path d="M${X} ${Y + 6}q10 ${H * .45} 5 ${H * .62}h-5z" fill="#7b5a3e" opacity=".85"/><path d="M${X + W} ${Y + 6}q-10 ${H * .45} -5 ${H * .62}h5z" fill="#7b5a3e" opacity=".85"/>
+      <path d="M${X + W / 2} ${Y + 6}v${H * .16}" stroke="#1d1814" stroke-width="1"/><circle cx="${X + W / 2}" cy="${Y + H * .28}" r="8" fill="#ffd98a" opacity=".3"/><path d="M${X + W / 2 - 6} ${Y + H * .28}h12l-2 -5h-8z" fill="#ffcf7a"/>
+      <g class="wn-sash"></g>
+      <rect x="${X + W / 2 - 1.5}" y="${Y}" width="3" height="${H}" fill="#e6e9ed" stroke="#b4bac1" stroke-width=".5"/>
+      <rect x="${X - 14}" y="${Y + H + 7}" width="${W + 28}" height="7" rx="1.5" fill="#cfd3d8" stroke="#a9afb6" stroke-width=".7"/><rect x="${X - 14}" y="${Y + H + 14}" width="${W + 28}" height="3" fill="#000" opacity=".12"/>
+      <circle class="led" cx="${X + W + 2}" cy="${Y - 6}" r="1.8"/>
+      <g class="pg-drops" stroke="#e7f2ff" stroke-width="1" opacity=".85">${drops}</g>
+      ${ARROW(X + W / 2, Y + H + 28)}`;
+  };
+
   // couleur du tablier / des lamelles / des vantaux par défaut, et motifs de nom pour l'éditeur
   const KINDS = {
     sliding_curtain: { color: '#b6a997', re: /curtain|drape|rideau|vorhang|cortina|tenda|gordijn/i, icon: 'mdi:curtains' },
@@ -480,8 +593,10 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
     venetian_blind: { color: '#ece2cf', re: /venitien|vénitien|venetian|blind|jalousie|lamel|store/i, icon: 'mdi:blinds-horizontal' },
     swing_shutter: { color: '#4f7d5c', re: /volet|shutter|battant|persienne|swing/i, icon: 'mdi:window-shutter-open' },
     pergola: { color: '#d5dae0', re: /pergola|bioclim|lame|louvre|lamelle/i, icon: 'mdi:pergola' },
+    double_awning: { color: '#c9bfa5', re: /double|autoport|pied|free|stand|sunsquare|store_banne|banne|awning/i, icon: 'mdi:umbrella-beach-outline' },
     awning: { color: '#b3a086', re: /store_banne|banne|awning|markise|toldo|tenda|luifel|markiza|markyza|store/i, icon: 'mdi:awning-outline' },
     roof_window: { color: '#4b525b', re: /velux|fenetre_toit|fenetre_de_toit|roof|skylight|dachfenster|tabatiere|fakro/i, icon: 'mdi:window-open-variant' },
+    window: { color: '#f3f5f7', re: /fenetre|fenêtre|window|fenster|ventana|finestra|raam|okno|janela/i, icon: 'mdi:window-closed-variant' },
   };
   const TILES = [['position', 'mdi:arrow-expand-vertical', 'show_position'], ['tilt', 'mdi:rotate-3d-variant', 'show_tilt'],
     ['power', 'mdi:flash', 'show_power'], ['blind', 'mdi:window-shutter', 'show_blind'], ['rain', 'mdi:weather-pouring', 'show_rain'], ['wind', 'mdi:weather-windy', 'show_wind'], ['lux', 'mdi:white-balance-sunny', 'show_lux'], ['temperature', 'mdi:thermometer', 'show_temperature'], ['since', 'mdi:history', 'show_since']];
@@ -505,6 +620,7 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
       // la position de la cover (0-100) sert d'angle des lames ; implique l'inclinaison seule
       this._tiltFromPos = this.kind === 'venetian_blind' && !!this._c.tilt_from_position;
       this._tiltOnly = this.kind === 'venetian_blind' && (!!this._c.tilt_only || this._tiltFromPos);
+      this._assume = undefined;
       this._built = false;
       if (this._hass) this._render();
     }
@@ -514,11 +630,12 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
 
     _t(k) {
       // pergola : libellés au féminin (« Ouverte », « Fermée ») et « Lames » au lieu de « Position »
-      const L = T[this._lang()], pre = { pergola: 'pg_', roof_window: 'rw_', awning: 'aw_' }[this.kind], pk = pre ? `${pre}${k}` : null;
+      const L = T[this._lang()], pre = { pergola: 'pg_', roof_window: 'rw_', window: 'rw_', awning: 'aw_', double_awning: 'aw_' }[this.kind], pk = pre ? `${pre}${k}` : null;
       return (pk && (L[pk] ?? T.en[pk])) ?? L[k] ?? T.en[k] ?? k;
     }
     // libellé perso (option labels) sinon traduction
     _l(k) { const L = this._c && this._c.labels; return L && L[k] != null && L[k] !== '' ? String(L[k]) : this._t(k); }
+    get _aw() { return this.kind === 'awning' || this.kind === 'double_awning'; }
     _lang() { return window.applianceLang(T, this._c, this._hass); }
     _st(id) { return id && this._hass.states[id]; }
     _num(id) { return window.applianceNum(this._st(id)); }
@@ -543,10 +660,10 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
 
     _build() {
       const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
-      const swing = this.kind === 'swing_shutter', pergola = this.kind === 'pergola', roof = this.kind === 'roof_window', awning = this.kind === 'awning', curtain = this.kind === 'sliding_curtain';
+      const swing = this.kind === 'swing_shutter', pergola = this.kind === 'pergola', roof = this.kind === 'roof_window', win = this.kind === 'window', awning = this.kind === 'awning' || this.kind === 'double_awning', dbl = this.kind === 'double_awning', curtain = this.kind === 'sliding_curtain';
       root.innerHTML = `<style>${CSS}</style><ha-card>
         <div class="head"><div class="title" id="shtitle"></div><div class="badge" id="shbadge"></div></div>
-        <div class="scene${swing ? ' sw' : pergola || awning ? ' pg' : ''}"><svg viewBox="${pergola || awning ? '0 0 240 180' : '0 0 200 172'}" role="img" aria-label="${esc(this._c.name || this._t(this.kind))}">${DEFS}${pergola ? PERGOLA() : awning ? AWNING() : roof ? ROOF() : SVGS[this.kind]()}</svg>
+        <div class="scene${swing ? ' sw' : pergola || awning ? ' pg' : ''}"><svg viewBox="${dbl ? '50 70 1338 930' : pergola || awning ? '0 0 240 180' : '0 0 200 172'}" role="img" aria-label="${esc(this._c.name || this._t(this.kind))}">${DEFS}${pergola ? PERGOLA() : dbl ? DAWNING() : awning ? AWNING() : roof ? ROOF() : win ? WINDOW() : SVGS[this.kind](this._c)}</svg>
           ${swing ? `<div class="leaf l mv">${LEAF(false)}</div><div class="leaf r mv">${LEAF(true)}</div>` : ''}</div>
         <div class="rng ps" id="shpos"><span></span><input type="range" min="0" max="100" step="1"></div>
         <div class="rng tl" id="shtilt"><span></span><input type="range" min="0" max="100" step="1"></div>
@@ -558,6 +675,7 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
         </div>
         <div class="ctl" id="shctl">
           <button data-a="open"><ha-icon icon="${curtain ? 'mdi:arrow-expand-horizontal' : awning ? 'mdi:arrow-expand-down' : 'mdi:arrow-up'}"></ha-icon><span></span></button>
+          <button data-a="half"><ha-icon icon="mdi:arrow-collapse-vertical"></ha-icon><span></span></button>
           <button data-a="stop"><ha-icon icon="mdi:stop"></ha-icon><span></span></button>
           <button data-a="close"><ha-icon icon="${curtain ? 'mdi:arrow-collapse-horizontal' : awning ? 'mdi:arrow-collapse-up' : 'mdi:arrow-down'}"></ha-icon><span></span></button>
           ${pergola || awning ? '<button data-a="light"><ha-icon icon="mdi:led-strip-variant"></ha-icon><span></span></button>' : ''}
@@ -573,11 +691,13 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
           this._hass.callService('cover', this._blindDown > 0 ? 'open_cover' : 'close_cover', { entity_id: id }); return;
         }
         if (b.dataset.a === 'light') { if (this._hass && this._c.entity_light) this._hass.callService('homeassistant', 'toggle', { entity_id: this._c.entity_light }); return; }
-        if (this._hass && this._main()) {
-          // invert_buttons : moteur câblé à l'envers, « Ouvrir » ferme la cover et inversement (le dessin et la position ne changent pas)
-          const a = this._c.invert_buttons ? { open: 'close', close: 'open' }[b.dataset.a] || b.dataset.a : b.dataset.a;
-          this._hass.callService('cover', `${a}_cover`, { entity_id: this._main() });
-        }
+        if (b.dataset.a === 'half') { this._half(); return; }
+        // invert_buttons : moteur câblé à l'envers, « Ouvrir » ferme la cover et inversement (le dessin et la position ne changent pas)
+        const a = this._c.invert_buttons ? { open: 'close', close: 'open' }[b.dataset.a] || b.dataset.a : b.dataset.a;
+        // dispositifs indépendants : un bouton / script / interrupteur par commande (volets sans entité cover, ou commandes à part)
+        const own = this._c['entity_' + a];
+        if (own && ['open', 'close', 'stop'].includes(a)) { this._fire(own, a); this._remember(a); return; }
+        if (this._hass && this._main()) this._hass.callService('cover', `${a}_cover`, { entity_id: this._main() });
       }));
       root.querySelector('#shpos input').addEventListener('change', (e) => {
         if (!this._hass) return;
@@ -617,6 +737,31 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
       return l.length ? [...new Set(l)] : [0, 25, 50, 75, 100];
     }
 
+    // commande par un dispositif : bouton (press), script / scène / interrupteur (turn_on), cover (open_cover)
+    // a = commande demandée (open / close / stop / half) : pour une entité cover, close → close_cover, stop → stop_cover (sinon open_cover)
+    _fire(id, a) {
+      const h = this._hass; if (!h || !id) return;
+      const d = id.split('.')[0];
+      if (d === 'button' || d === 'input_button') h.callService(d, 'press', { entity_id: id });
+      else if (d === 'cover') h.callService('cover', a === 'close' ? 'close_cover' : a === 'stop' ? 'stop_cover' : 'open_cover', { entity_id: id });
+      else h.callService(['script', 'scene', 'switch', 'input_boolean'].includes(d) ? d : 'homeassistant', 'turn_on', { entity_id: id });
+    }
+    // volet commandé seulement par des dispositifs, sans cover ni capteur : l'état affiché est celui de la dernière commande
+    _cmdOnly() { const c = this._c; return !this._main() && !c.entity_state && !c.entity_position && !!(c.entity_open || c.entity_close || c.entity_half); }
+    _memKey() { const c = this._c; return `appliance-shutter:${c.entity_open || ''}|${c.entity_close || ''}|${c.entity_half || ''}`; }
+    _remember(a) {
+      if (!this._cmdOnly() || !['open', 'close', 'half'].includes(a)) return;
+      this._assume = a; this._assumeAt = Date.now();
+      try { localStorage.setItem(this._memKey(), a); } catch (e) { /* stockage indisponible */ }
+      this._render();
+    }
+    // position mi-ouvert : entity_half (bouton / script), sinon set_cover_position à half_position (la cover doit savoir se placer)
+    _half() {
+      const c = this._c;
+      if (c.entity_half) { this._fire(c.entity_half); this._remember('half'); return; }
+      const hp = Number(c.half_position);
+      if (this._hass && this._main() && isFinite(hp)) this._hass.callService('cover', 'set_cover_position', { entity_id: this._main(), position: c.invert ? 100 - hp : hp });
+    }
     // entité pilotée par les boutons et le curseur : l'ouvrant, ou le volet en mode « volet seul »
     _main() { return this._c.entity || (this._blindOnly ? this._c.entity_blind : ''); }
 
@@ -669,6 +814,15 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
       else if (st === 'open' && pos < 100) st = pos > 0 ? 'partial' : 'closed';
       // angle des lames porté par la position de la cover (tilt_from_position)
       if (this._tiltFromPos && st !== 'unavailable') tilt = pos;
+      // commandes seules (aucune cover ni capteur) : état supposé d'après la dernière commande envoyée
+      if (this._cmdOnly()) {
+        if (this._assume === undefined) { try { this._assume = localStorage.getItem(this._memKey()) || null; } catch (e) { this._assume = null; } }
+        const hp = Number(c.half_position), half = isFinite(hp) ? Math.max(1, Math.min(99, hp)) : 50;
+        if (this._assume === 'open') return { st: 'open', pos: 100, known: true, tilt: NaN, s: null, sensed: false };
+        if (this._assume === 'close') return { st: 'closed', pos: 0, known: true, tilt: NaN, s: null, sensed: false };
+        if (this._assume === 'half') return { st: 'partial', pos: half, known: true, tilt: NaN, s: null, sensed: false };
+        return { st: 'unknown', pos: 0, known: false, tilt: NaN, s: null, sensed: false };
+      }
       return { st, pos, known, tilt, s: s || es, sensed };
     }
 
@@ -679,8 +833,9 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
       const draw = (a) => {
         this._ang = a;
         if (this.kind === 'roof_window') { this._root.querySelector('.rw-sash').setAttribute('transform', rwSash(a)); return; }
-        if (this.kind === 'awning') {
-          const [dyn, sh, led] = awDyn(a, this._awTilt);
+        if (this.kind === 'window') { this._root.querySelector('.wn-sash').innerHTML = wnSash(a); return; }
+        if (this._aw) {
+          const [dyn, sh, led] = this.kind === 'double_awning' ? [phDyn(a), '', ''] : awDyn(a, this._awTilt);
           this._root.querySelector('.aw-dyn').innerHTML = dyn;
           this._root.querySelector('.aw-shadow').innerHTML = sh;
           this._root.querySelector('.aw-leds').innerHTML = led;
@@ -708,7 +863,7 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
       const sun = this._st(c.sun_entity), night = !!sun && sun.state === 'below_horizon';
       const rainS = this._st(c.entity_rain), rain = !!rainS && (/^(on|true|wet|rain|pluie|raining)$/i.test(String(rainS.state)) || this._num(c.entity_rain) > 0);
       const lightS = this._st(c.entity_light), leds = !!lightS && /^on$/i.test(String(lightS.state));
-      const wk = this.kind === 'awning' ? this._windKmh() : NaN, windy = !isNaN(wk) && wk >= (Number(c.wind_max) > 0 ? Number(c.wind_max) : 40);
+      const wk = this._aw ? this._windKmh() : NaN, windy = !isNaN(wk) && wk >= (Number(c.wind_max) > 0 ? Number(c.wind_max) : 40);
       card.className = `${st}${windy ? ' windy' : ''}${night ? ' isnight' : ''}${c.animations === false ? ' noanim' : ''}${this._tiltOnly ? ' tonly' : ''}${rain ? ' rain' : ''}${leds ? ' leds' : ''}`;
       const blS = this._st(c.entity_blind), blA = (blS && blS.attributes) || {};
       const blPos = blS ? (isFinite(Number(blA.current_position)) && blA.current_position != null ? Number(blA.current_position) : /^(closed|closing)$/i.test(blS.state) ? 0 : 100) : 100;
@@ -722,7 +877,7 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
         card.style.setProperty('--sh-d', `${dur.toFixed(2)}s`);
         // avec un temps de course, la cover envoie sa position par paliers : mouvement linéaire pour enchaîner sans à-coups
         card.style.setProperty('--sh-e', tt > 0 ? 'linear' : 'ease-in-out');
-        if (this.kind === 'pergola' || this.kind === 'roof_window' || this.kind === 'awning') this._tween(pos, c.animations === false ? 0 : dur, tt > 0);
+        if (this.kind === 'pergola' || this.kind === 'roof_window' || this.kind === 'window' || this._aw) this._tween(pos, c.animations === false ? 0 : dur, tt > 0);
         this._pos = pos;
       }
       // store banne : l'inclinaison change l'angle de la toile, sans déplacer le store
@@ -765,7 +920,8 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
       const assumed = !!(s && s.attributes && s.attributes.assumed_state === true);
       const posKnown = this._blindOnly ? blA.current_position != null && isFinite(Number(blA.current_position)) : known || sensed;
       const ctl = r.getElementById('shctl');
-      ctl.classList.toggle('hide', c.show_controls === false || !isCover || this._tiltOnly);
+      const dual = !!(c.entity_open || c.entity_close || c.entity_stop || c.entity_half);
+      ctl.classList.toggle('hide', c.show_controls === false || !(isCover || dual) || this._tiltOnly);
       const tiltSet = this._tiltFromPos ? has(4) : has(128);
       const pre = r.getElementById('shpre');
       pre.classList.toggle('hide', !(this._tiltOnly && isCover && tiltSet && c.show_controls !== false));
@@ -774,20 +930,25 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
       tbt.classList.toggle('hide', !(this._tiltOnly && isCover && !tiltSet && c.show_controls !== false));
       tbt.querySelectorAll('button').forEach((b) => {
         b.querySelector('span').textContent = this._t(`btn_${b.dataset.k}`);
-        b.classList.toggle('hide', b.dataset.k === 'stop' && !has(64));
+        // stop : tilt_from_position envoie stop_cover (STOP = 8), sinon stop_cover_tilt (STOP_TILT = 64)
+        b.classList.toggle('hide', b.dataset.k === 'stop' && !has(this._tiltFromPos ? 8 : 64));
         b.disabled = st === 'unavailable';
       });
       pre.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', !isNaN(tilt) && Math.abs(tilt - Number(b.dataset.tilt)) <= 2); b.disabled = st === 'unavailable'; });
       ctl.querySelectorAll('button').forEach((b) => {
         const a = b.dataset.a;
         b.querySelector('span').textContent = this._t(`btn_${a}`);
-        b.classList.toggle('hide', (a === 'stop' && !has(8)) || (a === 'light' && !c.entity_light) || (a === 'blind' && (!c.entity_blind || this._blindOnly)));
+        // stop : fonction STOP de la cover, ou entity_stop ; mi-ouvert : seulement si configuré (entity_half, ou half_position avec une cover qui se place)
+        b.classList.toggle('hide', (a === 'stop' && !(c.entity_stop || (isCover && has(8)))) || (a === 'half' && !(c.entity_half || (isCover && has(4) && isFinite(Number(c.half_position))))) || (a === 'light' && !c.entity_light) || (a === 'blind' && (!c.entity_blind || this._blindOnly)));
         if (a === 'blind') { b.classList.toggle('on', this._blindDown > 0); b.disabled = !blS; return; }
         if (a === 'light') { b.classList.toggle('on', leds); b.disabled = !lightS; return; }
         // assumed_state (RFXCOM, Somfy RTS…) : l'état est supposé, pas mesuré, donc on laisse tout cliquable comme la carte HA,
         // sauf si la cover remonte une position (current_position) : on s'y fie et on grise Ouvrir à 100 %, Fermer à 0 %
         // Avec un capteur externe (entity_state / entity_position), l'état affiché est l'état réel du store : on grise selon le bouton affiché.
         // Sans capteur, l'état vient de la cover, qui suit la commande envoyée : on grise selon l'action réellement envoyée.
+        if (a === 'half') { const hp = Number(c.half_position); b.classList.toggle('on', isFinite(hp) && known && Math.abs(pos - hp) <= 3); b.disabled = st === 'unavailable'; return; }
+        // commandes seules, sans retour d'état : toujours cliquables (l'état affiché n'est que supposé)
+        if (this._cmdOnly()) { b.disabled = false; return; }
         const ea = c.invert_buttons && !sensed ? { open: 'close', close: 'open' }[a] || a : a;
         b.disabled = st === 'unavailable' || ((!assumed || posKnown) && ((ea === 'open' && (bst === 'open' || bst === 'opening')) || (ea === 'close' && (bst === 'closed' || bst === 'closing'))));
       });
@@ -807,10 +968,10 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
         tilt: [(this.kind === 'venetian_blind' || this.kind === 'awning') && !isNaN(tilt), this._fmt(tilt, 0), '%'],
         power: [c.entity_power, isNaN(pw) ? '--' : this._fmt(pw, 0), isNaN(pw) ? '' : 'W'],
         blind: [this.kind === 'roof_window' && blS, this._fmt(blPos, 0), '%'],
-        rain: [['pergola', 'roof_window', 'awning'].includes(this.kind) && rainS, this._t(rain ? 'yes' : 'no'), ''],
-        wind: [(this.kind === 'pergola' || this.kind === 'awning') && c.entity_wind, this._fmt(this._num(c.entity_wind), 0), this._unit(c.entity_wind, 'km/h')],
-        lux: [this.kind === 'awning' && c.entity_lux, this._fmt(this._num(c.entity_lux), 0), this._unit(c.entity_lux, 'lx')],
-        temperature: [this.kind === 'awning' && c.entity_temperature, this._fmt(this._num(c.entity_temperature), 1), this._unit(c.entity_temperature, '°C')],
+        rain: [['pergola', 'roof_window', 'window', 'awning', 'double_awning'].includes(this.kind) && rainS, this._t(rain ? 'yes' : 'no'), ''],
+        wind: [(this.kind === 'pergola' || this._aw) && c.entity_wind, this._fmt(this._num(c.entity_wind), 0), this._unit(c.entity_wind, 'km/h')],
+        lux: [this._aw && c.entity_lux, this._fmt(this._num(c.entity_lux), 0), this._unit(c.entity_lux, 'lx')],
+        temperature: [this._aw && c.entity_temperature, this._fmt(this._num(c.entity_temperature), 1), this._unit(c.entity_temperature, '°C')],
         since: [s, this._since(s), ''],
       };
       TILES.forEach(([k, , opt]) => {
@@ -847,17 +1008,22 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
         { name: 'illustration_size', selector: { number: { min: 30, max: 300, step: 5, mode: 'slider', unit_of_measurement: '%' } } },
         { name: 'transparent', selector: { boolean: {} } },
         ...window.applianceTileFields(this._hass),
-        ent('entity', 'cover'), ent('entity_state'), ent('entity_position', 'sensor'), ent('entity_power', 'sensor'), ent('sun_entity', 'sun'),
+        { name: 'extra_tiles', selector: { object: {} } },
+        ent('entity', 'cover'), ent('entity_open', ['button', 'input_button', 'script', 'switch', 'scene', 'input_boolean', 'cover']), ent('entity_close', ['button', 'input_button', 'script', 'switch', 'scene', 'input_boolean', 'cover']), ent('entity_stop', ['button', 'input_button', 'script', 'switch', 'scene', 'input_boolean', 'cover']), ent('entity_half', ['button', 'input_button', 'script', 'switch', 'scene', 'input_boolean', 'cover']),
+        { name: 'half_position', selector: { number: { min: 1, max: 99, step: 1, mode: 'box', unit_of_measurement: '%' } } },
+        ent('entity_state'), ent('entity_position', 'sensor'), ent('entity_power', 'sensor'), ent('sun_entity', 'sun'),
         ...(this.kind === 'pergola' ? [ent('entity_rain'), ent('entity_light'), ent('entity_wind', 'sensor')] : []),
-        ...(this.kind === 'awning' ? [ent('entity_wind', 'sensor'), ent('entity_rain'), ent('entity_light'), ent('entity_lux', 'sensor'), ent('entity_temperature', 'sensor'),
+        ...(this.kind === 'awning' || this.kind === 'double_awning' ? [ent('entity_wind', 'sensor'), ent('entity_rain'), ent('entity_light'), ent('entity_lux', 'sensor'), ent('entity_temperature', 'sensor'),
           { name: 'wind_max', selector: { number: { min: 5, max: 120, step: 1, mode: 'box', unit_of_measurement: 'km/h' } } }] : []),
         ...(this.kind === 'roof_window' ? [ent('entity_blind', 'cover'), ent('entity_rain')] : []),
+        ...(this.kind === 'window' ? [ent('entity_rain')] : []),
         { type: 'grid', name: '', schema: [
           { name: 'color', selector: { text: {} } },
           { name: 'travel_time', selector: { number: { min: 0, max: 120, step: 1, mode: 'box', unit_of_measurement: 's' } } },
         ] },
         bool('invert', false),
         bool('invert_buttons', false),
+        ...(this.kind === 'sliding_curtain' ? [{ name: 'panels', selector: { number: { min: 1, max: 2, step: 1, mode: 'box' } } }, { name: 'side', selector: { select: { mode: 'dropdown', options: ['left', 'right'] } } }] : []),
         ...(this.kind === 'venetian_blind' ? [bool('tilt_only', false), bool('tilt_from_position', false), { name: 'tilt_presets', selector: { object: {} } }] : []),
         ...window.applianceActionFields,
         window.applianceLanguageField(T),
@@ -865,12 +1031,12 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
           bool('show_status'), bool('show_controls'), bool('show_slider'), bool('show_position'),
           ...(this.kind === 'venetian_blind' || this.kind === 'awning' ? [bool('show_tilt')] : []), bool('show_power'),
           ...(this.kind === 'pergola' ? [bool('show_rain'), bool('show_wind')] : []),
-          ...(this.kind === 'awning' ? [bool('show_rain'), bool('show_wind'), bool('show_lux'), bool('show_temperature')] : []),
-          ...(this.kind === 'roof_window' ? [bool('show_blind'), bool('show_rain')] : []), bool('show_since'), bool('animations'),
+          ...(this.kind === 'awning' || this.kind === 'double_awning' ? [bool('show_rain'), bool('show_wind'), bool('show_lux'), bool('show_temperature')] : []),
+          ...(this.kind === 'roof_window' ? [bool('show_blind'), bool('show_rain')] : []), ...(this.kind === 'window' ? [bool('show_rain')] : []), bool('show_since'), bool('animations'),
         ] },
       ];
       // « color » a le libellé « couleur de la lumière » pour les lampes : ici, couleur du volet
-      this._form.computeLabel = (s) => window.applianceEditorLabel(s.name === 'color' ? (this.kind === 'pergola' ? 'louvre_color' : this.kind === 'awning' || this.kind === 'sliding_curtain' ? 'fabric_color' : 'shutter_color') : s.name === 'invert' ? 'invert_position' : s.name, this._hass);
+      this._form.computeLabel = (s) => window.applianceEditorLabel(s.name === 'color' ? (this.kind === 'pergola' ? 'louvre_color' : this.kind === 'awning' || this.kind === 'double_awning' || this.kind === 'sliding_curtain' ? 'fabric_color' : 'shutter_color') : s.name === 'invert' ? 'invert_position' : s.name, this._hass);
     }
   }
 
@@ -887,8 +1053,8 @@ ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--sh-move:var(--app
       }
     });
     customElements.define(tag + '-editor', class extends ApplianceShutterCardEditor { get kind() { return kind; } });
-    window.customCards.push({ type: tag, name: `Appliance – ${T.en[kind]} / ${T.fr[kind]}`, names: Object.fromEntries(Object.keys(T).map((l) => [l, T[l][kind]])), preview: true,
-      description: kind === 'sliding_curtain' ? `Animated sliding curtains: two fabric panels, open / stop / close controls, position, and day / night view.` : kind === 'awning' ? `${T.fr[kind]} animé : toile qui se déploie, bras articulés, ombre sur la terrasse, vent fort, pluie, éclairage LED et vue jour / nuit.` : kind === 'roof_window' ? `${T.fr[kind]} animée : ouvrant à rotation, volet roulant extérieur, pluie et vue jour / nuit.` : kind === 'pergola' ? `${T.fr[kind]} animée : lames orientables, pluie, éclairage LED et vue jour / nuit.` : `${T.fr[kind]} animé : position, inclinaison, mouvement et vue jour / nuit.`,
+    window.customCards.push({ type: tag, name: `Appliance – ${T.en[kind]} / ${T.fr[kind]}`, names: Object.fromEntries(Object.keys(T).map((l) => [l, T[l][kind] ?? T.en[kind]])), preview: true,
+      description: kind === 'sliding_curtain' ? `Animated sliding curtains: one or two fabric panels, open / stop / close controls, position, and day / night view.` : kind === 'double_awning' ? `${T.fr[kind]} animé : toile des deux côtés, bras articulés, ombre, vent fort, pluie, éclairage LED et vue jour / nuit.` : kind === 'awning' ? `${T.fr[kind]} animé : toile qui se déploie, bras articulés, ombre sur la terrasse, vent fort, pluie, éclairage LED et vue jour / nuit.` : kind === 'roof_window' ? `${T.fr[kind]} animée : ouvrant à rotation, volet roulant extérieur, pluie et vue jour / nuit.` : kind === 'pergola' ? `${T.fr[kind]} animée : lames orientables, pluie, éclairage LED et vue jour / nuit.` : `${T.fr[kind]} animé : position, inclinaison, mouvement et vue jour / nuit.`,
       documentationURL: 'https://github.com/skyrotter/ha-appliance-electromenager-cards' });
   }
 })();

@@ -37,7 +37,7 @@ class AppliancePelletBoilerCard extends HTMLElement {
         { name: 'entity_return_temp', selector: { entity: { domain: 'sensor', device_class: 'temperature' } } },
         { name: 'entity_pellet_level', selector: { entity: { domain: 'sensor' } } },
         { type: 'grid', name: '', schema: [
-          { name: 'price_per_kwh', selector: { number: { min: 0, max: 2, step: 0.0001, mode: 'box' } } },
+          { name: 'price_per_kwh', selector: { text: {} } },
           { name: 'threshold', selector: { number: { min: 0, max: 500, step: 1, mode: 'box', unit_of_measurement: 'W' } } },
           { name: 'ignition_threshold', selector: { number: { min: 50, max: 2000, step: 10, mode: 'box', unit_of_measurement: 'W' } } },
           { name: 'pellet_alert', selector: { number: { min: 0, max: 50, step: 1, mode: 'box', unit_of_measurement: '%' } } },
@@ -77,6 +77,8 @@ class AppliancePelletBoilerCard extends HTMLElement {
   _l(k) { const L = this._config && this._config.labels; return L && L[k] != null && L[k] !== '' ? String(L[k]) : this._t(k); }
 
   _build() {
+    // langue de ce rendu : le premier hass ne reconstruit pas le DOM si elle n'a pas changé
+    this._lng = lang(this._hass, this._config);
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
     // Granulés : petits bâtonnets en rangées (dans l'ouverture de la trémie et le hublot de niveau)
     const pellets = (x0, y0, w, h, n) => Array.from({ length: n }, (_, i) => {
@@ -232,11 +234,14 @@ class AppliancePelletBoilerCard extends HTMLElement {
   _update() {
     if (!this._built || !this._hass) return;
     const c = this._config, r = this.shadowRoot;
-    const w = this._num(c.entity_power), e = this._num(c.entity_energy);
+    // puissance ramenée en W (seuils threshold / ignition_threshold en W, capteurs en kW convertis) ; énergie en kWh (Wh / MWh convertis)
+    const wr = this._num(c.entity_power), ww = wr === null ? NaN : window.applianceWatts(this._st(c.entity_power)), w = Number.isFinite(ww) ? ww : null;
+    const er = this._num(c.entity_energy), eu = String(((this._st(c.entity_energy) || {}).attributes || {}).unit_of_measurement || '').trim();
+    const e = er === null ? null : /^wh$/i.test(eu) ? er / 1000 : /^mwh$/i.test(eu) ? er * 1000 : er;
     // températures dans l'unité d'affichage (°C / °F)
     const tc = window.applianceTemp(this._hass, c), tv = (id) => tc.conv(this._num(id), this._st(id));
     const dep = tv(c.entity_flow_temp), ret = tv(c.entity_return_temp), lvl = this._num(c.entity_pellet_level);
-    let cost = this._num(c.entity_cost); if (cost === null && e !== null && c.price_per_kwh) cost = e * c.price_per_kwh;
+    let cost = this._num(c.entity_cost); if (cost === null && e !== null && c.price_per_kwh && Number.isFinite(window.appliancePrice(this._hass, c.price_per_kwh, this, c.entity_energy))) cost = e * window.appliancePrice(this._hass, c.price_per_kwh, this, c.entity_energy);
     const st = this._state(w);
     const low = lvl !== null && lvl <= c.pellet_alert;
     r.getElementById('svg').setAttribute('class', st);

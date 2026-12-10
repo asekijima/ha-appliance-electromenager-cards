@@ -16,7 +16,7 @@
 :host{display:block}:host{height:100%} ha-card{height:100%;box-sizing:border-box}
 ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--wf-ok:var(--appliance-ok-color,#43a047);--wf-warn:var(--appliance-warn-color,#ffa000);--wf-alert:var(--appliance-alert-color,#db4437);--wf-cold:var(--appliance-cold-color,#2b9af9);--wf-c:var(--wf-ok);transition:box-shadow .5s}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-size:14px;line-height:1.3;font-weight:500;color:var(--primary-text-color);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
 .ok{--wf-c:var(--wf-ok)}.soon{--wf-c:var(--wf-warn)}.replace{--wf-c:var(--wf-alert)}
 .ok .badge,.soon .badge,.replace .badge{background:color-mix(in srgb,var(--wf-c) 22%,transparent);color:var(--wf-c)}
@@ -151,7 +151,8 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
     // part de vie restante (%) d'un compteur : litres filtrés ou restants selon filter_mode, avec la capacité ; sinon valeur en %
     _pct(id, cap) {
       const v = this._num(id); if (isNaN(v)) return NaN;
-      if (this._unit(id, '') === '%') return this._c.filter_mode === 'used' ? 100 - v : v;
+      // capteur déjà en % (vie restante) : filter_mode ne concerne que les compteurs en litres, pas d'inversion
+      if (this._unit(id, '') === '%') return Math.max(0, Math.min(100, v));
       if (!(cap > 0)) return NaN;
       return Math.max(0, Math.min(100, (this._c.filter_mode === 'used' ? cap - v : v) / cap * 100));
     }
@@ -200,7 +201,7 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         year: [c.entity_year, this._fmt(this._num(c.entity_year), 0), this._unit(c.entity_year, 'L'), '', 'show_year'],
         total: [c.entity_total, this._fmt(this._num(c.entity_total), 0), this._unit(c.entity_total, 'L'), '', 'show_total'],
       };
-      r.querySelectorAll('.tile').forEach((el) => {
+      r.querySelectorAll('.tile:not(.extra)').forEach((el) => {
         const k = el.dataset.k, [id, val, unit, cls, opt] = V[k];
         el.className = `tile${!id || c[opt] === false ? ' hide' : ''}${cls ? ' ' + cls : ''}`;
         el.querySelector('.lbl').textContent = k === 'date' && c.date_mode !== 'next' && isNaN(days) ? this._l('date_last') : this._l(k);
@@ -231,6 +232,7 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         { name: 'illustration_size', selector: { number: { min: 30, max: 300, step: 5, mode: 'slider', unit_of_measurement: '%' } } },
         { name: 'transparent', selector: { boolean: {} } },
         ...window.applianceTileFields(this._hass),
+        { name: 'extra_tiles', selector: { object: {} } },
         ent('entity_filter', 'sensor'), ent('entity_filter_2', 'sensor'), ent('entity_filter_3', 'sensor'),
         { name: 'filter_mode', default: 'used', selector: { select: { mode: 'dropdown', options: [{ value: 'used', label: this._lbl('filter_mode_used') }, { value: 'remaining', label: this._lbl('filter_mode_remaining') }] } } },
         num('filter_capacity', undefined, 0, 100000, 'L'), num('filter_capacity_2', undefined, 0, 100000, 'L'), num('filter_capacity_3', undefined, 0, 100000, 'L'),

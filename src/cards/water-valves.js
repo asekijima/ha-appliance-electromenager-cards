@@ -22,7 +22,7 @@
 :host{display:block;height:100%} ha-card{display:block;height:100%;box-sizing:border-box;padding:10px 12px 12px;overflow:hidden;
   --wv-ok:var(--appliance-ok-color,#43a047);--wv-alert:var(--appliance-alert-color,#db4437);--wv-warn:var(--appliance-warn-color,#ffa000);--wv-cold:var(--appliance-cold-color,#2b9af9);--wv-water:#2b9af9;transition:box-shadow .5s}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-size:14px;line-height:1.3;font-weight:500;color:var(--primary-text-color);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
 .open .badge{background:color-mix(in srgb,var(--wv-water) 22%,transparent);color:var(--wv-water)}
 .leak .badge,.fault .badge{background:color-mix(in srgb,var(--wv-alert) 22%,transparent);color:var(--wv-alert)}
@@ -136,6 +136,13 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
 .leak .vv-pipe-glow{opacity:1}
 @keyframes vvflow{to{stroke-dashoffset:-18}}
 `;
+  // couleurs de poignée : eau froide / chaude / gaz / autres circuits (nom, #hex ou [r,g,b])
+  const HANDLE_COLORS = { pink: '#e91e8c', blue: '#1e88e5', red: '#e53935', yellow: '#fdd835', black: '#26292d', green: '#43a047', orange: '#fb8c00', white: '#eceff1', grey: '#78909c' };
+  const handleColor = (v) => {
+    if (Array.isArray(v) && v.length >= 3) return `rgb(${v.slice(0, 3).map((n) => Math.max(0, Math.min(255, Math.round(Number(n) || 0)))).join(',')})`;
+    const k = String(v == null ? '' : v).trim();
+    return HANDLE_COLORS[k.toLowerCase()] || (/^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%/-]+\))$/i.test(k) ? k : '');
+  };
   const VALVE_SVG = (label) => `<svg viewBox="0 0 200 150" role="img" aria-label="${String(label).replace(/[&<>"]/g, '')}"><defs>
     <linearGradient id="vvpipe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#dfe3e8"/><stop offset="1" stop-color="#aab1b9"/></linearGradient>
     <linearGradient id="vvbrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0cd75"/><stop offset=".5" stop-color="#c9973f"/><stop offset="1" stop-color="#7e5d1f"/></linearGradient>
@@ -151,7 +158,7 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
     <text x="100" y="118" font-size="7" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="#5b4210">DN20</text>
     <rect x="93" y="70" width="14" height="12" rx="2" fill="#d6aa52"/>
     <!-- levier rose (tourne d'un quart de tour) -->
-    <g class="vv-lever"><rect x="34" y="68" width="66" height="7" rx="3.5" fill="#e91e8c"/><circle cx="38" cy="71.5" r="6" fill="#d11a7f"/></g>
+    <g class="vv-lever"><rect x="34" y="68" width="66" height="7" rx="3.5" style="fill:var(--vv-handle,#e91e8c)"/><circle cx="38" cy="71.5" r="6" style="fill:var(--vv-handle-dark,#d11a7f)"/></g>
     <!-- étrier métallique et collier de serrage -->
     <rect x="74" y="62" width="52" height="6" rx="2" fill="url(#vvmetal)"/><rect x="74" y="62" width="5" height="22" rx="2" fill="url(#vvmetal)"/>
     <path d="M124 65 H148 V86" fill="none" stroke="#b9c0c7" stroke-width="5" stroke-linejoin="round"/>
@@ -181,7 +188,7 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
       if (window.applianceSize) window.applianceSize(this, c);
       if (!c || typeof c !== 'object') throw new Error('Invalid configuration');
       const m = this.constructor.META;
-      this._c = { battery_low: 20, freeze_temp: 3, quick_times: m.quick, show_status: true, show_buttons: true, ...c };
+      this._c = { battery_low: 20, quick_times: m.quick, show_status: true, show_buttons: true, ...c };
       this._built = false;
       if (this._hass) this._render();
     }
@@ -227,7 +234,7 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
     _dur(sec) { if (isNaN(sec)) return ['--', '']; const m = Math.floor(sec / 60); return sec >= 3600 ? [`${Math.floor(sec / 3600)}:${String(m % 60).padStart(2, '0')}`, 'h'] : sec >= 60 ? [String(Math.ceil(sec / 60)), 'min'] : [String(Math.round(sec)), 's']; }
     _time(iso) {
       const t = Date.parse(iso); if (!t) return String(iso);
-      const d = new Date(t), loc = this._lang(), time = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+      const d = new Date(t), loc = this._lang(), time = window.applianceClock(this._hass, d, loc);
       return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString(loc, { weekday: 'short' })} ${time}`;
     }
     _signal(id) {
@@ -257,7 +264,9 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
       const low = binLow || (!isNaN(bat) && bat < Number(c.battery_low));
       const tS = this._st(c.entity_temperature), tc = window.applianceTemp ? window.applianceTemp(this._hass, c) : null;
       const temp = tc ? tc.conv(this._num(tS), tS) : this._num(tS);
-      const freeze = !isNaN(temp) && c.freeze_temp !== '' && c.freeze_temp != null && temp <= Number(c.freeze_temp);
+      // seuil saisi dans l'unité d'affichage ; absent : 3 °C converti (°F) ; vide / null : alerte désactivée
+      const fz = c.freeze_temp === undefined ? (tc ? tc.c(3) : 3) : c.freeze_temp;
+      const freeze = !isNaN(temp) && fz !== '' && fz != null && temp <= Number(fz);
       const leak = this._on(c.entity_leak), fault = this._on(c.entity_fault), rain = this._on(c.entity_rain);
       // alerte prioritaire : l'état ouvert / fermé reste visible dessous (eau qui coule, levier)
       const alert = unavailable ? 'unavailable' : leak ? 'leak' : fault ? 'fault' : freeze ? 'freeze' : low ? 'low_battery' : m.rain && rain && !open ? 'rain' : '';
@@ -322,6 +331,9 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
       const c = this._c, r = this._root, card = this._card, m = this.constructor.META;
       const x = this._compute();
       card.className = `${x.sCls} ${x.alert}${x.still ? ' still' : ''}${c.animations === false ? ' noanim' : ''}${c.compact === true ? ' compact' : ''}`.trim();
+      const hc = handleColor(c.handle_color);
+      if (hc) { card.style.setProperty('--vv-handle', hc); card.style.setProperty('--vv-handle-dark', `color-mix(in srgb,${hc} 80%,#000)`); }
+      else { card.style.removeProperty('--vv-handle'); card.style.removeProperty('--vv-handle-dark'); }
       card.style.setProperty('--pos', String(x.frac));
       card.style.setProperty('--spd', String(isNaN(x.flow) ? 1 : Math.max(0.6, Math.min(3, 0.6 + x.flow / 10))));
       r.getElementById('title').textContent = c.name || this._t('name');
@@ -409,6 +421,8 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         { name: 'illustration_size', selector: { number: { min: 30, max: 300, step: 5, mode: 'slider', unit_of_measurement: '%' } } },
         { name: 'transparent', selector: { boolean: {} } },
         ...window.applianceTileFields(this._hass),
+        { name: 'extra_tiles', selector: { object: {} } },
+        ...(m.single ? [] : [{ name: 'handle_color', selector: { select: { mode: 'dropdown', custom_value: true, options: Object.keys(HANDLE_COLORS).map((value) => ({ value, label: window.applianceEditorLabel('handle_' + value, this._hass) })) } } }]),
         ent('entity', ['valve', 'switch', 'input_boolean', 'cover', 'light']),
         ent('entity_flow', 'sensor'), ent('entity_volume', 'sensor'), ent('entity_today', 'sensor'), ent('entity_total', 'sensor'),
         ent('entity_remaining', ['sensor', 'number', 'input_number']),
@@ -424,7 +438,8 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         ent('entity_battery', ['sensor', 'binary_sensor'], true),
         { name: 'battery_low', default: 20, selector: { number: { min: 1, max: 100, step: 1, mode: 'box', unit_of_measurement: '%' } } },
         ent('entity_signal', 'sensor'), ent('entity_temperature', 'sensor'),
-        { name: 'freeze_temp', default: 3, selector: { number: { min: -30, max: 40, step: 0.5, mode: 'box' } } },
+        // seuil de gel dans l'unité d'affichage (bornes et valeur par défaut données en °C)
+        ((tc) => ({ name: 'freeze_temp', default: Math.round(tc.c(3) * 2) / 2, selector: { number: { ...tc.range(-30, 40), step: 0.5, mode: 'box', unit_of_measurement: tc.unit } } }))(window.applianceTemp(this._hass, this._c)),
         window.applianceTempField,
         ent('entity_pressure', 'sensor'), ent('entity_power', 'sensor'), ent('entity_cost', ['sensor', 'input_number']),
         ...window.applianceActionFields,

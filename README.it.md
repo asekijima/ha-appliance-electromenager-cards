@@ -6,7 +6,7 @@
 
 [![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 
-**Versione italiana della documentazione.** Il progetto offre 124 card Lovelace per gli elettrodomestici e l'energia domestica, con illustrazioni animate, stato in tempo reale e visualizzazione di potenza, energia e costo. Le card seguono il tema chiaro/scuro di Home Assistant e parlano italiano, inglese, francese, tedesco, norvegese, olandese, rumeno, russo, serbo, spagnolo, ceco, danese, ungherese e polacco.
+**Versione italiana della documentazione.** Il progetto offre 144 card Lovelace per gli elettrodomestici e l'energia domestica, con illustrazioni animate, stato in tempo reale e visualizzazione di potenza, energia e costo. Le card seguono il tema chiaro/scuro di Home Assistant e parlano italiano, inglese, francese, tedesco, norvegese, svedese, olandese, rumeno, russo, serbo, spagnolo, ceco, danese, ungherese e polacco.
 
 [Demo interattiva](https://skyrotter.github.io/ha-appliance-electromenager-cards/docs/demo.html) · [Test automatici](https://skyrotter.github.io/ha-appliance-electromenager-cards/docs/tests.html) · [README originale in inglese/francese](README.md)
 
@@ -17,6 +17,8 @@ Progetto gratuito e open source. Se ti piace, una piccola donazione aiuta a crea
 ## Galleria
 
 Rendering reali delle card, raggruppati per tema (dati simulati).
+
+<p align="center"><img src="https://raw.githubusercontent.com/skyrotter/ha-appliance-electromenager-cards/main/docs/gallery-poubelle.png" width="860" alt="Nuova card: bidone (giorni di raccolta), bidoni, sacco e rifiuti ingombranti nei diversi stati"></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/skyrotter/ha-appliance-electromenager-cards/main/docs/gallery-latest.png" width="860" alt="Ultime card: spa gonfiabile, termoventilatore, stampante Bambu Lab A1, pluviometro"></p>
 
@@ -36,6 +38,7 @@ Alcuni esempi (elenco completo con anteprime nel [README in inglese](README.md#t
 |---|---|
 | Lavatrice | `custom:appliance-washer-card` |
 | Asciugatrice | `custom:appliance-dryer-card` |
+| Lavasciuga | `custom:appliance-washer-dryer-card` |
 | Lavastoviglie | `custom:appliance-dishwasher-card` |
 | Scaldacqua | `custom:appliance-water-heater-card` |
 | Forno | `custom:appliance-oven-card` |
@@ -47,6 +50,7 @@ Alcuni esempi (elenco completo con anteprime nel [README in inglese](README.md#t
 | Congelatore a pozzetto | `custom:appliance-chest-freezer-card` |
 | Congelatore verticale | `custom:appliance-drawer-freezer-card` |
 | Pannelli solari | `custom:appliance-solar-card` |
+| Casa solare (flusso di energia) | `custom:appliance-solar-house-card` |
 | Ventola di estrazione / VMC | `custom:appliance-vmc-card` |
 | Piano cottura | `custom:appliance-hob-card` |
 | Radiatore elettrico | `custom:appliance-radiator-card` |
@@ -92,7 +96,7 @@ Se la ricerca non la trova: HACS → ⋮ → **Repository personalizzati** → a
 
 ### Installazione manuale
 
-1. Copia `dist/ha-appliance-electromenager-cards.js` in `/config/www/`.
+1. Copia tutto il contenuto di `dist/` (il file `.js` *e* la cartella `cards/`) in `/config/www/`.
 2. Vai in **Impostazioni → Dashboard → ⋮ → Risorse**.
 3. Aggiungi `/local/ha-appliance-electromenager-cards.js` come modulo JavaScript.
 

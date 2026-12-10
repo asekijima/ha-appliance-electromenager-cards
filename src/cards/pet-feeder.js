@@ -30,7 +30,7 @@
 :host{display:block;height:100%}ha-card{height:100%;box-sizing:border-box;display:block;padding:10px 12px 12px;overflow:hidden;
   --pf-ok:var(--appliance-ok-color,#43a047);--pf-alert:var(--appliance-alert-color,#db4437);--kib:#b5682a;--glow:#4db2ff;--fill:0}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-size:14px;line-height:1.3;font-weight:500;color:var(--primary-text-color);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
 .ready .badge{background:color-mix(in srgb,var(--pf-ok) 22%,transparent);color:var(--pf-ok)}
 .feeding .badge{background:color-mix(in srgb,var(--kib) 28%,transparent);color:var(--kib)}
@@ -182,7 +182,12 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
       const c = this._c, h = this._hass; if (!h) return;
       if (k === 'feed' && c.entity_feed) {
         const d = c.entity_feed.split('.')[0];
-        if (d === 'select') h.callService('select', 'select_option', { entity_id: c.entity_feed, option: c.feed_option || 'start' });
+        if (d === 'select') {
+          // option envoyée telle que le select la déclare (« start » accepte « START », « Start »…)
+          const want = String(c.feed_option || 'start'), fs = this._st(c.entity_feed), opts = (fs && fs.attributes && fs.attributes.options) || [];
+          const opt = opts.find((o) => String(o) === want) ?? opts.find((o) => String(o).toLowerCase() === want.toLowerCase()) ?? want;
+          h.callService('select', 'select_option', { entity_id: c.entity_feed, option: opt });
+        }
         else if (d === 'button' || d === 'input_button') h.callService(d, 'press', { entity_id: c.entity_feed });
         else h.callService(d === 'script' ? 'script' : 'homeassistant', 'turn_on', { entity_id: c.entity_feed });
         this._feedAnim(); this._render();
@@ -192,9 +197,6 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         // trémie remplie : remet le niveau à la capacité (grammes, ou 100 si l'entité est en %)
         const d = c.entity_level.split('.')[0], pct = /%/.test(this._unit(c.entity_level));
         h.callService(d, 'set_value', { entity_id: c.entity_level, value: pct ? 100 : this._cap() });
-      } else if (k === 'mode' && c.entity_mode) {
-        const s = this._st(c.entity_mode), opts = (s && s.attributes && s.attributes.options) || [];
-        if (opts.length) h.callService('select', 'select_option', { entity_id: c.entity_mode, option: opts[(opts.indexOf(s.state) + 1) % opts.length] });
       }
     }
 
@@ -275,7 +277,6 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         if (sub) { const pc = document.createElement('small'); pc.className = 'pc'; pc.textContent = sub; parts.push(pc); }
         el.querySelector('.v').replaceChildren(...parts);
         el.classList.toggle('bad', low && (k === 'level' || k === 'autonomy'));
-        if (k === 'mode') el.onclick = () => this._cmd('mode');
       });
     }
     // valeurs Zigbee2MQTT (schedule, manual, remote, mode…) → texte traduit quand il existe
@@ -307,6 +308,7 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         { name: 'illustration_size', selector: { number: { min: 30, max: 300, step: 5, mode: 'slider', unit_of_measurement: '%' } } },
         { name: 'transparent', selector: { boolean: {} } },
         ...window.applianceTileFields(this._hass),
+        { name: 'extra_tiles', selector: { object: {} } },
         ent('entity_feed'), { name: 'feed_option', selector: { text: {} } }, ent('entity_source'), ent('entity_serving', 'number'), ent('entity_portion_weight', 'number'),
         ent('entity_portions', 'sensor'), ent('entity_weight', 'sensor'), ent('entity_error'), ent('entity_led', 'switch'), ent('entity_child_lock', 'switch'), ent('entity_mode', 'select'),
         ent('entity_level', ['input_number', 'number', 'sensor']),

@@ -17,7 +17,7 @@
 ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--fh-heat:var(--appliance-heat-color,#ff8a3d);--fh-cold:var(--appliance-cold-color,#2b9af9);
   --fh-alert:var(--appliance-alert-color,#db4437);--fh-ok:var(--appliance-ok-color,#43a047);--spd:1;--wave:#ff8a3d}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-size:14px;line-height:1.3;font-weight:500;color:var(--primary-text-color);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
 .low .badge,.high .badge{background:color-mix(in srgb,var(--fh-heat) 22%,transparent);color:var(--fh-heat)}
 .fan .badge{background:color-mix(in srgb,var(--fh-cold) 22%,transparent);color:var(--fh-cold)}
@@ -166,9 +166,10 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
       let on;
       if (swOn === false || explicitOff) on = false;
       else if (standbyTxt) on = false;
-      else if (txt) on = true;
+      // état numérique (capteur de puissance mis en entity_status) : pas un texte d'état, on applique off_threshold
+      else if (txt && !/^-?\d+([.,]\d+)?$/.test(txt)) on = true;
       else if (swOn === true) on = true;
-      else on = !isNaN(pw) && pw > Number(c.off_threshold);
+      else on = (!isNaN(pw) ? pw : parseFloat(txt.replace(',', '.'))) > Number(c.off_threshold);
       // allure : entité d'allure, sinon état texte, sinon puissance
       const md = this._st(c.entity_mode), mtxt = this._ok(md) ? String(md.state).toLowerCase() : txt;
       let level = /fan|vent|cool|froid|l[üu]ft/.test(mtxt) ? 'fan' : /high|fort|max|hoch|2000|^2$|^ii$/.test(mtxt) ? 'high' : /low|faible|eco|niedrig|1000|^1$|^i$/.test(mtxt) ? 'low' : '';
@@ -212,8 +213,10 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
       const tObj = this._st(c.entity_temp), temp = tc.conv(this._num(c.entity_temp), tObj);
       const target = (() => { const s = this._st(c.entity_target_temp); if (s && /^climate\./.test(s.entity_id)) { const t = Number(s.attributes && s.attributes.temperature); return tc.conv(isFinite(t) && s.attributes.temperature != null ? t : NaN, s); } return tc.conv(this._num(c.entity_target_temp), s); })();
       const energy = this._num(c.entity_energy);
+      // coût = énergie en kWh × prix (capteur en Wh / MWh converti)
+      const eu = String(this._unit(c.entity_energy, 'kWh')).trim(), ekwh = /^wh$/i.test(eu) ? energy / 1000 : eu === 'MWh' ? energy * 1000 : energy;
       let cost = this._num(c.entity_cost), costU = this._unit(c.entity_cost, c.currency || '€');
-      if (isNaN(cost) && c.price_per_kwh && !isNaN(energy)) { cost = energy * Number(c.price_per_kwh); costU = c.currency || '€'; }
+      if (isNaN(cost) && c.price_per_kwh && !isNaN(ekwh) && Number.isFinite(window.appliancePrice(this._hass, c.price_per_kwh, this, c.entity_energy))) { cost = ekwh * window.appliancePrice(this._hass, c.price_per_kwh, this, c.entity_energy); costU = c.currency || '€'; }
       const md = this._st(c.entity_mode);
       const modeTxt = this._ok(md) ? (isNaN(parseFloat(md.state)) ? String(md.state) : this._fmt(parseFloat(md.state), 0)) : (['fan', 'low', 'high'].includes(st) ? this._t(`mode_${st}`) : '--');
       const V = {
@@ -265,9 +268,10 @@ ha-card.compact{display:flex;flex-direction:column;padding:6px}
         { name: 'illustration_size', selector: { number: { min: 30, max: 300, step: 5, mode: 'slider', unit_of_measurement: '%' } } },
         { name: 'transparent', selector: { boolean: {} } },
         ...window.applianceTileFields(this._hass),
+        { name: 'extra_tiles', selector: { object: {} } },
         ent('entity_status', ['switch', 'climate', 'input_boolean', 'fan', 'binary_sensor', 'sensor']), ent('entity_switch', ['switch', 'input_boolean', 'fan', 'light']),
         ent('entity_power', 'sensor'), ent('entity_energy', 'sensor'), ent('entity_cost', 'sensor'),
-        { name: 'price_per_kwh', selector: { number: { min: 0, step: 0.0001, mode: 'box' } } },
+        { name: 'price_per_kwh', selector: { text: {} } },
         ent('entity_temp', ['sensor', 'climate']), ent('entity_target_temp', ['climate', 'number', 'input_number', 'sensor']),
         ent('entity_mode', ['select', 'input_select', 'sensor', 'number']), ent('entity_timer', ['sensor', 'number', 'input_number']),
         ent('entity_alarm', ['binary_sensor', 'sensor', 'input_boolean']),

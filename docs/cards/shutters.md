@@ -1,6 +1,6 @@
 # Shutters and blinds
 
-`custom:appliance-roller-shutter-card · custom:appliance-venetian-blind-card · custom:appliance-swing-shutter-card · custom:appliance-sliding-curtain-card · custom:appliance-pergola-card · custom:appliance-roof-window-card · custom:appliance-awning-card`
+`custom:appliance-roller-shutter-card · custom:appliance-venetian-blind-card · custom:appliance-swing-shutter-card · custom:appliance-sliding-curtain-card · custom:appliance-pergola-card · custom:appliance-roof-window-card · custom:appliance-awning-card · custom:appliance-double-awning-card`
 
 <p align="center"><img src="../shutters.gif" width="600" alt="Animated shutter cards"></p>
 
@@ -116,9 +116,36 @@ name: Bedroom Velux
 entity_blind: cover.velux_bedroom_blind
 ```
 
+## Window
+
+`custom:appliance-window-card`: a two-leaf casement window on a rendered wall, with the room (curtain and hanging lamp, lit at night) seen through the opening. The two leaves swing inwards with `current_position` (0 closed, 100 open). Same states, buttons (Open / Half / Stop / Close), slider and tiles as the roof window.
+
+- `entity` is the **motorised window** (a `cover`: Velux KLF, Shelly, Zigbee window motor…). For a window **without motor**, give an opening sensor instead: `entity_state` (a contact `binary_sensor`, `on` = open) and, if you have it, `entity_position`. With sensors only the buttons are optional (`entity_open` / `entity_close` / `entity_stop` for independent devices).
+- `entity_rain` (binary_sensor `on`, or a sensor above 0): grey sky and rain, **Rain** tile
+- `show_rain`
+
+```yaml
+type: custom:appliance-window-card
+name: Living room window
+entity: cover.living_room_window
+entity_rain: binary_sensor.rain_sensor
+```
+
+Window with a contact sensor only:
+
+```yaml
+type: custom:appliance-window-card
+name: Bathroom window
+entity_state: binary_sensor.bathroom_window_contact
+```
+
+For a window or a door that only has opening sensors, with a drawing in PVC (door, service door, sliding door, window), see the [Door and window sensor](door-sensor.md) card: it accepts several opening sensors (handle, second leaf, shutter…) and shows one chip per sensor.
+
 ## Options
 
 - `entity` (cover)
+- `entity_open`, `entity_close`, `entity_stop` (**independent devices** for the Open / Close / Stop buttons: a `button`, `input_button`, `script`, `switch`, `scene` or `cover`, one per command; they replace the `cover` service calls, and `entity` becomes optional). With only these commands and no `cover` nor sensor, the card cannot know the real state: it **assumes** the state of the last command sent from the card (remembered in the browser) and never greys the buttons
+- `entity_half`, `half_position` (**half-open** button: `entity_half` is a button / script that goes to the half-open position; or `half_position` (1-99 %) sends `cover.set_cover_position` to that value, for a cover that can go to a position; the button is lit when the shutter is at that position and hidden when neither is set)
 - `entity_state` (own open/closed sensor for a cover without state feedback: a `binary_sensor` contact, `on` = open and `off` = closed, or any entity with an `open` / `closed` state; replaces the cover state, `invert` applies)
 - `entity_position` (own position sensor, 0-100, replaces `current_position`; the position wins if both sensors disagree; a movement reported by the cover is kept)
 - `entity_power` (motor power sensor)
@@ -155,4 +182,19 @@ type: custom:appliance-roller-shutter-card
 entity: cover.living_room_shutter
 entity_state: binary_sensor.shutter_contact
 entity_position: sensor.shutter_position   # optional
+```
+
+## Free-standing double awning
+
+<p align="center"><img src="../double-awning.gif" width="420" alt="Animated free-standing double awning card: the fabric unrolls on both sides"></p>
+
+`custom:appliance-double-awning-card`: a free-standing double awning (two posts, a central box, folding arms and a front bar on each side) in a garden. The fabric unrolls **on both sides at once** with `current_position` (0 = retracted in the box, 100 = fully extended). Buttons **Extend / Stop / Retract**; `invert: true` if the motor reports the opposite. Same options as the retractable awning (`entity_wind` + `wind_max`, `entity_rain`, `entity_light`, `entity_lux`, `entity_temperature`, `entity_power`, `color`, `show_*`), without the tilt.
+
+```yaml
+type: custom:appliance-double-awning-card
+entity: cover.garden_double_awning
+entity_wind: sensor.wind_speed
+wind_max: 35
+entity_rain: binary_sensor.rain
+color: "#d9cfb4"
 ```

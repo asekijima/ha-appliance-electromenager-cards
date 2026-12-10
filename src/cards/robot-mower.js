@@ -85,6 +85,16 @@ class ApplianceRobotMowerCard extends HTMLElement {
   }
 
   _st(id) { return id && this._hass && this._hass.states[id]; }
+  // durée en minutes : unité du capteur (s, min, h, j) ou texte H:MM:SS ; sans unité, la valeur est en minutes
+  _minutes(id) {
+    const s = this._st(id); if (!s || ['unavailable', 'unknown'].includes(s.state)) return null;
+    const raw = String(s.state).trim();
+    if (/^\d+:\d{2}(:\d{2})?$/.test(raw)) { const p = raw.split(':').map(Number); return p.length === 3 ? p[0] * 60 + p[1] + p[2] / 60 : p[0] * 60 + p[1]; }
+    const n = parseFloat(raw.replace(',', '.')); if (!Number.isFinite(n)) return null;
+    const u = String((s.attributes && s.attributes.unit_of_measurement) || '').trim().toLowerCase();
+    return /^(s|sec|secs|second|seconds|sek)$/.test(u) ? n / 60 : /^(h|hr|hrs|hour|hours|std)$/.test(u) ? n * 60 : /^(d|day|days|j|t)$/.test(u) ? n * 1440 : n;
+  }
+
   _num(id) {
     const s = this._st(id); if (!s || ['unavailable', 'unknown'].includes(s.state)) return null;
     const n = parseFloat(s.state); return Number.isFinite(n) ? n : null;
@@ -111,7 +121,7 @@ class ApplianceRobotMowerCard extends HTMLElement {
     r.getElementById('btns').style.display = c.show_buttons ? '' : 'none';
 
     const batt = this._num(c.entity_battery) ?? (a.battery_level ?? null);
-    const area = this._num(c.entity_area), time = this._num(c.entity_time), blade = this._num(c.entity_blade);
+    const area = this._num(c.entity_area), time = this._minutes(c.entity_time), blade = this._num(c.entity_blade);
     // Prochain départ : timestamp → "ven. 14:30", sinon texte brut
     let next = null; const ns = this._st(c.entity_next_start);
     if (ns && !['unavailable', 'unknown'].includes(ns.state)) {
@@ -124,7 +134,7 @@ class ApplianceRobotMowerCard extends HTMLElement {
     if (c.show_battery) it.push([this._l('battery'), batt === null ? '—' : `${Math.round(batt)} %`, c.entity_battery || c.entity]);
     if (c.show_status && !compact) it.push([this._l('status'), stTxt, c.entity_status || c.entity]);
     if (c.show_area && area !== null) it.push([this._l('area'), `${Math.round(area)} m²`, c.entity_area]);
-    if (c.show_time && time !== null) it.push([this._l('time'), time >= 60 ? `${Math.floor(time / 60)}h${String(Math.round(time % 60)).padStart(2, '0')}` : `${Math.round(time)} min`, c.entity_time]);
+    if (c.show_time && time !== null) it.push([this._l('time'), Math.round(time) >= 60 ? `${Math.floor(Math.round(time) / 60)}h${String(Math.round(time) % 60).padStart(2, '0')}` : `${Math.round(time)} min`, c.entity_time]);
     if (c.show_next && next) it.push([this._l('next'), next, c.entity_next_start]);
     if (c.show_blade && blade !== null) it.push([this._l('blade'), `${Math.round(blade)} %`, c.entity_blade]);
     const stats = r.getElementById('stats');
@@ -142,6 +152,8 @@ window.customCards = window.customCards || [];
  * ─────────────────────────────────────────────────────────────── */
 class ApplianceRobotMowerSoloCard extends ApplianceRobotMowerCard {
   _build() {
+    // langue de ce rendu : le premier hass ne reconstruit pas le DOM si elle n'a pas changé
+    this._lng = lang(this._hass, this._config);
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
     const wheel = (x, y, rr) => `<g transform="translate(${x} ${y})"><circle r="${rr}" fill="#1b1b1b"/>
       <g class="spin">${[0, 45, 90, 135].map((a) => `<rect x="${-rr}" y="-.7" width="${rr * 2}" height="1.4" fill="#2e2e2e" transform="rotate(${a})"/>`).join('')}
@@ -214,7 +226,8 @@ class ApplianceRobotMowerSoloCard extends ApplianceRobotMowerCard {
       <div class="stats" id="stats"></div>`}
     </ha-card>`;
     this.shadowRoot.querySelectorAll('.btn').forEach((b) => { b.onclick = () => this._call(b.dataset.a); });
-    window.applianceBindIllus(this, this.shadowRoot.querySelector('.illus'), () => window.applianceMore(this, this._config.entity));
+    // .illus n'existe qu'en mode compact : sinon le dessin lui-même (#svg)
+    window.applianceBindIllus(this, this.shadowRoot.querySelector('.illus') || this.shadowRoot.getElementById('svg'), () => window.applianceMore(this, this._config.entity));
     this._built = true;
   }
 }

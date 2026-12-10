@@ -36,7 +36,7 @@
 ha-card{display:block;padding:10px 12px 12px;overflow:hidden;--mb-mail:var(--appliance-cold-color,#2b9af9);--mb-parcel:var(--appliance-warm-color,#ff9800);
   --mb-alert:var(--appliance-alert-color,#db4437);--mb-ok:var(--appliance-ok-color,#43a047)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-size:14px;line-height:1.3;font-weight:500;color:var(--primary-text-color);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
 .empty .badge{background:color-mix(in srgb,var(--mb-ok) 20%,transparent);color:var(--mb-ok)}
 .mail .badge{background:color-mix(in srgb,var(--mb-mail) 22%,transparent);color:var(--mb-mail)}
@@ -243,7 +243,9 @@ svg{display:block;width:100%;height:auto;overflow:visible}
       const dom = id.split('.')[0];
       const call = { button: ['button', 'press'], input_button: ['input_button', 'press'], lock: ['lock', 'unlock'], script: ['script', 'turn_on'],
         switch: ['switch', 'turn_on'], input_boolean: ['input_boolean', 'turn_on'], automation: ['automation', 'trigger'], scene: ['scene', 'turn_on'] }[dom] || ['homeassistant', 'turn_on'];
-      this._hass.callService(call[0], call[1], { entity_id: id });
+      const run = () => this._hass.callService(call[0], call[1], { entity_id: id });
+      // déverrouillage d'une serrure (action sensible) : confirmation « Annuler / OK », sauf confirm_actions: false
+      if (dom === 'lock' && this._c.confirm_actions !== false) window.applianceConfirm(this, { action: 'toggle', confirmation: true }, run); else run();
     }
 
     _doorTxt(id, open) { return !this._ok(this._st(id)) ? '--' : open ? this._t('open_short') : this._t('closed'); }
@@ -251,7 +253,7 @@ svg{display:block;width:100%;height:auto;overflow:visible}
     _when(t) {
       if (!t) return '--';
       const d = new Date(t), now = new Date(), loc = this._lang();
-      const time = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+      const time = window.applianceClock(this._hass, d, loc);
       if (d.toDateString() === now.toDateString()) return time;
       return `${d.toLocaleDateString(loc, { day: 'numeric', month: 'short' })} ${time}`;
     }
@@ -365,7 +367,7 @@ svg{display:block;width:100%;height:auto;overflow:visible}
       }
       const ent = (name, domain, extra) => ({ name, selector: { entity: { ...(domain ? { domain } : {}), ...(extra || {}) } } });
       const bool = (name) => ({ name, selector: { boolean: {} }, default: true });
-      const tr = T[window.applianceLang(T, null, this._hass)] || T.en;
+      const tr = { ...T.en, ...T[window.applianceLang(T, null, this._hass)] }; // repli par clé sur l'anglais
       this._form.hass = this._hass;
       // entity_last_open : une entité ou une liste ; le sélecteur multiple attend un array
       const lo = this._c && this._c.entity_last_open;
@@ -379,6 +381,7 @@ svg{display:block;width:100%;height:auto;overflow:visible}
         { name: 'illustration_size', selector: { number: { min: 30, max: 300, step: 5, mode: 'slider', unit_of_measurement: '%' } } },
         { name: 'transparent', selector: { boolean: {} } },
         ...window.applianceTileFields(this._hass),
+        { name: 'extra_tiles', selector: { object: {} } },
         ent('entity_mail', ['binary_sensor', 'input_boolean', 'sensor', 'switch', 'counter', 'input_number', 'input_select', 'input_text', 'event']),
         ent('entity_parcel', ['binary_sensor', 'input_boolean', 'sensor', 'switch', 'counter', 'input_number']),
         ent('entity_door', ['binary_sensor', 'input_boolean', 'cover', 'lock']),
